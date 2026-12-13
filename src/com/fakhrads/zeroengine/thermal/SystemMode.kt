@@ -22,7 +22,7 @@ enum class SystemMode(
     ECO("eco", ThermalScenario.MODE_NORMAL, KProfiles.MODE_BATTERY),
     BALANCED("balanced", ThermalScenario.MODE_AUTO, KProfiles.MODE_BALANCED),
     SMOOTH("smooth", ThermalScenario.MODE_NORMAL_PLUS, KProfiles.MODE_BALANCED),
-    PERFORMANCE("performance", ThermalScenario.MODE_PERFORMANCE, KProfiles.MODE_HIGH_PERFORMANCE);
+    PERFORMANCE("performance", ThermalScenario.MODE_PERFORMANCE, KProfiles.MODE_DISABLED);
 
     companion object {
         fun fromId(id: String?): SystemMode? = entries.firstOrNull { it.id == id }

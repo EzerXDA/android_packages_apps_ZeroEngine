@@ -28,6 +28,11 @@ class EnginePrefs(context: Context) {
         get() = prefs.getString(KEY_KPROFILES_MODE, KProfiles.MODE_BALANCED)!!
         set(value) = prefs.edit().putString(KEY_KPROFILES_MODE, value).apply()
 
+    /** Whether Ultra Bypass (KProfiles mode 5) triggers per-frame CPU/bus floor boost. */
+    var frameBoostEnabled: Boolean
+        get() = prefs.getBoolean(KEY_FRAME_BOOST, true)
+        set(value) = prefs.edit().putBoolean(KEY_FRAME_BOOST, value).apply()
+
     /** Whether Expert mode owns manual Thermal/KProfiles and low-level kernel tweaks. */
     var globalExpertMode: Boolean
         get() = prefs.getBoolean(KEY_GLOBAL_EXPERT, false)
@@ -538,6 +543,7 @@ class EnginePrefs(context: Context) {
         const val KEY_AUTO_BOOST = "auto_boost"
         const val KEY_MOBILE_DATA_ALWAYS_ON = "mobile_data_always_on"
         const val KEY_TCP_CC = "tcp_cc"
+        const val KEY_FRAME_BOOST = "kprofiles_frame_boost"
         const val KEY_HEAT_GUARD = "heat_guard"
         const val KEY_HEAT_GUARD_TRIGGER_C = "heat_guard_trigger_c"
         const val KEY_HEAT_GUARD_RELEASE_C = "heat_guard_release_c"

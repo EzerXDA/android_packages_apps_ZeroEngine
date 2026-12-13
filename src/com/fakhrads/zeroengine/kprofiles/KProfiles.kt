@@ -24,6 +24,7 @@ import java.io.File
 object KProfiles {
     private const val TAG = "KProfiles"
     private const val NODE_KP_MODE = "/sys/kernel/kprofiles/kp_mode"
+    private const val NODE_FRAME_BOOST = "/sys/kernel/kprofiles/frame_boost"
 
     const val MODE_DISABLED = "0"
     const val MODE_COOL_BATTERY = "1"
@@ -43,7 +44,7 @@ object KProfiles {
             ThermalScenario.MODE_BYPASS,
             ThermalScenario.MODE_NO_LIMITS -> MODE_ULTRA_HIGH_PERFORMANCE
             ThermalScenario.MODE_PERFORMANCE,
-            ThermalScenario.MODE_GAME -> MODE_HIGH_PERFORMANCE
+            ThermalScenario.MODE_GAME -> MODE_DISABLED
             ThermalScenario.MODE_ULTRA_COOL -> MODE_COOL_BATTERY
             else -> null
         }
@@ -52,6 +53,45 @@ object KProfiles {
         if (DeviceConfig.isFeatureDisabled(FeatureName.KPROFILES)) return false
         val file = File(NODE_KP_MODE)
         return file.exists() && file.canWrite()
+    }
+
+    fun isFrameBoostAvailable(): Boolean {
+        if (DeviceConfig.isFeatureDisabled(FeatureName.KPROFILES)) return false
+        val file = File(NODE_FRAME_BOOST)
+        return file.exists() && file.canWrite()
+    }
+
+    fun isFrameBoostEnabled(): Boolean {
+        return try {
+            val file = File(NODE_FRAME_BOOST)
+            if (file.exists() && file.canRead()) {
+                file.readText().trim() != "0"
+            } else {
+                true
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to read $NODE_FRAME_BOOST", e)
+            true
+        }
+    }
+
+    fun setFrameBoostEnabled(enabled: Boolean): Boolean {
+        return try {
+            val file = File(NODE_FRAME_BOOST)
+            if (file.exists() && file.canWrite()) {
+                val target = if (enabled) "1" else "0"
+                val current = runCatching { file.readText().trim() }.getOrNull()
+                if (current == target) return true
+                file.writeText(target)
+                Log.i(TAG, "Set KProfiles frame_boost to $target")
+                true
+            } else {
+                false
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to write frame_boost=$enabled", e)
+            false
+        }
     }
 
     fun getMode(): String {

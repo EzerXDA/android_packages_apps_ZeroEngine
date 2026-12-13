@@ -100,14 +100,14 @@ object ThermalPolicy {
             Profile.HEAVY ->
                 Effective(
                     ThermalScenario.HEAVY_GAME,
-                    KProfiles.MODE_HIGH_PERFORMANCE,
+                    KProfiles.MODE_DISABLED,
                     ThermalScenario.MODE_PERFORMANCE,
                     Source.GAME
                 )
             Profile.PERFORMANCE ->
                 Effective(
                     ThermalScenario.GAME,
-                    KProfiles.MODE_HIGH_PERFORMANCE,
+                    KProfiles.MODE_DISABLED,
                     ThermalScenario.MODE_PERFORMANCE,
                     Source.GAME
                 )

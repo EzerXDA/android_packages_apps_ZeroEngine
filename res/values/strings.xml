@@ -273,6 +273,9 @@
     <string name="kprofiles_summary_balanced">Holds the clocks at the hardware V/F knee (below 1.05 V)</string>
     <string name="kprofiles_summary_high_performance">Uncaps the clocks</string>
     <string name="kprofiles_summary_ultra_performance">Adds aggressive touch boost and moves work to the big cores at once</string>
+    <string name="kprofiles_frame_boost_title">Per-Frame CPU &amp; Bus Boost</string>
+    <string name="kprofiles_frame_boost_on">Raises CPU and DDR/LLCC floor on every display frame in Ultra Bypass (best with a cooler)</string>
+    <string name="kprofiles_frame_boost_off">Off — Ultra Bypass removes thermal limits while WALT &amp; perfd scale clocks freely</string>
     <string name="thermal_summary_auto">By app: the camera gets its own, the rest Normal</string>
     <string name="thermal_summary_ultra_cool">Lowest thermal ceiling, the least heat</string>
     <string name="thermal_summary_normal">Balanced for daily efficiency</string>

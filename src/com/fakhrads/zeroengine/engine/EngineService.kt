@@ -463,6 +463,9 @@ class EngineService : Service() {
         )
         ThermalScenario.apply(effective.scenario)
         KProfiles.setMode(effective.kprofiles)
+        if (KProfiles.isFrameBoostAvailable()) {
+            KProfiles.setFrameBoostEnabled(prefs.frameBoostEnabled)
+        }
         // A Balanced or Battery game held at a skin temperature, unless Ultra Performance or the
         // app's own thermal profile decides instead
         skinLoop.track(

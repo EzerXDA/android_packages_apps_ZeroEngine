@@ -109,9 +109,11 @@ fun ExpertScreen(onBack: () -> Unit) {
     val expertActive = prefs.globalExpertMode
     val thermalAvailable = remember { ThermalScenario.isAvailable() }
     val kpAvailable = remember { KProfiles.isAvailable() }
+    val frameBoostAvailable = remember { KProfiles.isFrameBoostAvailable() }
     val thermalMode = prefs.thermalMode
     val bypassActive = isThermalBypass(thermalMode)
     val kpMode = if (bypassActive) KProfiles.MODE_ULTRA_HIGH_PERFORMANCE else prefs.kprofilesMode
+    val frameBoostEnabled = prefs.frameBoostEnabled
 
     var round by remember { mutableIntStateOf(0) }
     var states by remember { mutableStateOf<List<KnobState>>(emptyList()) }
@@ -253,6 +255,25 @@ fun ExpertScreen(onBack: () -> Unit) {
                     enabled = expertActive && kpAvailable && !bypassActive,
                     onClick = { profileSheet = ExpertProfileSheet.KPROFILES }
                 )
+                if (frameBoostAvailable) {
+                    val frameBoostActive =
+                        expertActive && (bypassActive || kpMode == KProfiles.MODE_ULTRA_HIGH_PERFORMANCE)
+                    SettingSwitch(
+                        title = stringResource(R.string.kprofiles_frame_boost_title),
+                        subtitle = stringResource(
+                            if (frameBoostEnabled) R.string.kprofiles_frame_boost_on
+                            else R.string.kprofiles_frame_boost_off
+                        ),
+                        checked = frameBoostEnabled,
+                        enabled = frameBoostActive,
+                        onCheckedChange = { enabled ->
+                            prefs.frameBoostEnabled = enabled
+                            scope.launch(Dispatchers.IO) {
+                                KProfiles.setFrameBoostEnabled(enabled)
+                            }
+                        }
+                    )
+                }
                 FooterText(stringResource(R.string.kprofiles_mode_footer))
             }
         }

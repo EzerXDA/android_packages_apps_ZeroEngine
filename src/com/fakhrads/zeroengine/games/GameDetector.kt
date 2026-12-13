@@ -119,6 +119,7 @@ class GameDetector(private val context: Context) {
                 "com.miHoYo.GenshinImpact",
                 "com.HoYoverse.Nap",
                 "com.HoYoverse.hkrpgoversea",
+                "com.netease.yysls",
             )
         private val ENGINE_LIBS =
             setOf(
