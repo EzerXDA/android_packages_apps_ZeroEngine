@@ -26,6 +26,7 @@ object Touch {
     const val EDGE_FILTER = 7
     const val PANEL_ORIENTATION = 8
     const val SUPER_REPORT = 202
+    const val MOVE_JITTER = 206
     const val THP_REPORT_RATE = 1011
     // GameTurboTool SMotion modes (Xiaomi ITouchFeature HAL only)
     const val SMOTION_SUPER_CORE = 10001
@@ -96,10 +97,17 @@ object Touch {
 
     fun alternativesTo(backend: Backend) = backends.map { it.id }.filter { it != backend }
 
-    /** Game mode also turns on the high report rate, through setSuperReport. */
+    /**
+     * Switches between the daily and gaming touch profiles:
+     * - Gaming (enabled=true): GAME_MODE=1, tight THP jitter lock (MOVE_JITTER=0), 240 Hz IC /
+     *   480 Hz THP report rate, and driver IRQ affinity on cpu2-7.
+     * - Daily (enabled=false): GAME_MODE=0, stock smooth jitter lock (MOVE_JITTER=1), 120 Hz
+     *   normal scan rate, and driver IRQ affinity back on cpu0-2.
+     */
     fun setGameMode(enabled: Boolean) {
         Log.i(TAG, "Game mode $enabled")
         current.setModeValue(GAME_MODE, if (enabled) 1 else 0)
+        current.setModeValue(MOVE_JITTER, if (enabled) 0 else 1)
         setSuperReport(enabled)
     }
 
