@@ -367,6 +367,7 @@ class EngineService : Service() {
             // rate up. What it holds outside a game is what the high touch polling rate setting
             // says, so both are set to that before a game can come in front.
             Touch.setGameMode(highRateEverywhere)
+            Touch.setSmotion(0, 0)
             reportRate = highRateEverywhere
             rotation = -1
             updateRotation()
@@ -716,10 +717,13 @@ class EngineService : Service() {
         setTouch(true)
         if (prefs.isExpert(pkg)) {
             Touch.setTuning(Touch.EXPERT_MODE, prefs.expertPreset(pkg))
-            return
+        } else {
+            Touch.setTuning(Touch.EXPERT_MODE, 0)
+            Touch.TUNING.keys.forEach { mode -> Touch.setTuning(mode, prefs.tuning(pkg, mode)) }
         }
-        Touch.setTuning(Touch.EXPERT_MODE, 0)
-        Touch.TUNING.keys.forEach { mode -> Touch.setTuning(mode, prefs.tuning(pkg, mode)) }
+        val core = if (prefs.smotionSuperCoreEnabled(pkg)) prefs.smotionSuperCoreLevel(pkg) else 0
+        val algo = if (prefs.smotionSuperAlgoEnabled(pkg)) prefs.smotionSuperAlgoLevel(pkg) else 0
+        Touch.setSmotion(core, algo)
     }
 
     private fun setTouch(enabled: Boolean) {
@@ -745,6 +749,7 @@ class EngineService : Service() {
                 Touch.setGameMode(false)
                 reportRate = false
             }
+            Touch.setSmotion(0, 0)
             Touch.setTuning(Touch.EXPERT_MODE, 0)
             savedTuning.forEach { (mode, value) -> Touch.setTuning(mode, value) }
             savedTuning = emptyMap()

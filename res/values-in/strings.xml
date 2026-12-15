@@ -105,6 +105,13 @@
     <string name="tune_aim_sensitivity">Sensitivitas bidik</string>
     <string name="tune_tap_stability">Stabilitas ketukan</string>
     <string name="tune_edge_filter">Penolakan tepi</string>
+    <string name="smotion_section_title">Xiaomi SMotion (Eksperimental)</string>
+    <string name="smotion_super_core_title">SMotion SuperCore</string>
+    <string name="smotion_super_core_summary">Prediksi follow-up sentuhan hardware untuk respons geser lebih cepat (mati secara bawaan)</string>
+    <string name="smotion_super_core_level">Level SuperCore</string>
+    <string name="smotion_super_algo_title">SMotion SuperAlgo</string>
+    <string name="smotion_super_algo_summary">Filter anti-jitter &amp; stabilisasi aim halus di touch HAL (mati secara bawaan)</string>
+    <string name="smotion_super_algo_level">Level SuperAlgo</string>
     <string name="remove_game_title">Hapus dari game</string>
     <string name="remove_game_summary">Tetap terhapus, juga setelah update</string>
     <string name="remove_game_message">Aplikasi ini akan diperlakukan seperti aplikasi lain lagi.</string>
@@ -116,6 +123,8 @@
     <string name="touch_test_title">Tes polling rate</string>
     <string name="touch_test_game_mode">Mode game</string>
     <string name="touch_test_super_report">Super report</string>
+    <string name="touch_test_smotion_core">SMotion SuperCore</string>
+    <string name="touch_test_smotion_algo">SMotion SuperAlgo</string>
     <string name="touch_test_stats">puncak: %1$d Hz    rata-rata(1d): %2$d Hz</string>
     <string name="touch_test_hint">Sentuh dan geser untuk mengukur</string>
     <string name="touch_test_keep_dragging">Terus geser jarinya…</string>

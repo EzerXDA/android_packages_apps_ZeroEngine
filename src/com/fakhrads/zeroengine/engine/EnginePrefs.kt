@@ -379,6 +379,40 @@ class EnginePrefs(context: Context) {
     fun setTuning(pkg: String, mode: Int, value: Int) =
         prefs.edit().putInt(tuneKey(pkg, mode), value).apply()
 
+    fun smotionSuperCoreEnabled(pkg: String) = prefs.getBoolean(smotionCoreOnKey(pkg), false)
+
+    fun setSmotionSuperCoreEnabled(pkg: String, enabled: Boolean) =
+        prefs.edit().putBoolean(smotionCoreOnKey(pkg), enabled).apply()
+
+    fun smotionSuperCoreLevel(pkg: String) =
+        prefs.getInt(smotionCoreLevelKey(pkg), Touch.SMOTION_CORE_RANGE.def)
+            .coerceIn(Touch.SMOTION_CORE_RANGE.min, Touch.SMOTION_CORE_RANGE.max)
+
+    fun setSmotionSuperCoreLevel(pkg: String, level: Int) =
+        prefs.edit()
+            .putInt(
+                smotionCoreLevelKey(pkg),
+                level.coerceIn(Touch.SMOTION_CORE_RANGE.min, Touch.SMOTION_CORE_RANGE.max),
+            )
+            .apply()
+
+    fun smotionSuperAlgoEnabled(pkg: String) = prefs.getBoolean(smotionAlgoOnKey(pkg), false)
+
+    fun setSmotionSuperAlgoEnabled(pkg: String, enabled: Boolean) =
+        prefs.edit().putBoolean(smotionAlgoOnKey(pkg), enabled).apply()
+
+    fun smotionSuperAlgoLevel(pkg: String) =
+        prefs.getInt(smotionAlgoLevelKey(pkg), Touch.SMOTION_ALGO_RANGE.def)
+            .coerceIn(Touch.SMOTION_ALGO_RANGE.min, Touch.SMOTION_ALGO_RANGE.max)
+
+    fun setSmotionSuperAlgoLevel(pkg: String, level: Int) =
+        prefs.edit()
+            .putInt(
+                smotionAlgoLevelKey(pkg),
+                level.coerceIn(Touch.SMOTION_ALGO_RANGE.min, Touch.SMOTION_ALGO_RANGE.max),
+            )
+            .apply()
+
     /** Returns the configured thermal profile for [pkg], or [ThermalScenario.MODE_AUTO] if default. */
     fun appThermalProfile(pkg: String): String =
         prefs.getString(appThermalKey(pkg), ThermalScenario.MODE_AUTO) ?: ThermalScenario.MODE_AUTO
@@ -463,6 +497,10 @@ class EnginePrefs(context: Context) {
             remove(expertKey(pkg))
             remove(expertPresetKey(pkg))
             Touch.TUNING.keys.forEach { remove(tuneKey(pkg, it)) }
+            remove(smotionCoreOnKey(pkg))
+            remove(smotionCoreLevelKey(pkg))
+            remove(smotionAlgoOnKey(pkg))
+            remove(smotionAlgoLevelKey(pkg))
             apply()
         }
     }
@@ -589,6 +627,14 @@ class EnginePrefs(context: Context) {
 
         fun tuneKey(pkg: String, mode: Int) = "tune_${pkg}_$mode"
 
+        fun smotionCoreOnKey(pkg: String) = "smotion_core_on_$pkg"
+
+        fun smotionCoreLevelKey(pkg: String) = "smotion_core_lvl_$pkg"
+
+        fun smotionAlgoOnKey(pkg: String) = "smotion_algo_on_$pkg"
+
+        fun smotionAlgoLevelKey(pkg: String) = "smotion_algo_lvl_$pkg"
+
         const val PREFIX_APP_THERMAL = "thermal_app_"
 
         fun appThermalKey(pkg: String) = "$PREFIX_APP_THERMAL$pkg"
@@ -604,6 +650,10 @@ class EnginePrefs(context: Context) {
             key == touchKey(pkg) ||
                 key == expertKey(pkg) ||
                 key == expertPresetKey(pkg) ||
-                key.startsWith("tune_${pkg}_")
+                key.startsWith("tune_${pkg}_") ||
+                key == smotionCoreOnKey(pkg) ||
+                key == smotionCoreLevelKey(pkg) ||
+                key == smotionAlgoOnKey(pkg) ||
+                key == smotionAlgoLevelKey(pkg)
     }
 }

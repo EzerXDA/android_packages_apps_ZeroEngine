@@ -31,11 +31,18 @@ class TouchTestActivity : Activity() {
 
     private var gameModeSwitch: Switch? = null
     private var superReportSwitch: Switch? = null
+    private var smotionCoreSwitch: Switch? = null
+    private var smotionAlgoSwitch: Switch? = null
     // The driver's state when the test came to the front, put back when it leaves
     private var gameModeBefore = false
     private var superReportBefore = false
+    private var smotionCoreBefore = 0
+    private var smotionAlgoBefore = 0
+    private var smotionCoreNow = 0
+    private var smotionAlgoNow = 0
     private var gameModeChanged = false
     private var superReportChanged = false
+    private var smotionChanged = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -59,6 +66,18 @@ class TouchTestActivity : Activity() {
                     setTextColor(Color.WHITE)
                 }
             controls.addView(superReportSwitch)
+            smotionCoreSwitch =
+                Switch(this).apply {
+                    text = getString(R.string.touch_test_smotion_core)
+                    setTextColor(Color.WHITE)
+                }
+            controls.addView(smotionCoreSwitch)
+            smotionAlgoSwitch =
+                Switch(this).apply {
+                    text = getString(R.string.touch_test_smotion_algo)
+                    setTextColor(Color.WHITE)
+                }
+            controls.addView(smotionAlgoSwitch)
         }
         val margin = (24 * resources.displayMetrics.density).toInt()
         root.addView(
@@ -79,8 +98,15 @@ class TouchTestActivity : Activity() {
         gameModeBefore = Touch.queryMode(Touch.GAME_MODE).cur?.let { it != 0 } ?: everywhere
         superReportBefore =
             Touch.queryMode(Touch.SUPER_REPORT).cur?.let { it != 0 } ?: (gameModeBefore || everywhere)
+        smotionCoreBefore =
+            Touch.queryMode(Touch.SMOTION_SUPER_CORE).cur?.coerceIn(0, Touch.SMOTION_CORE_RANGE.max) ?: 0
+        smotionAlgoBefore =
+            Touch.queryMode(Touch.SMOTION_SUPER_ALGO).cur?.coerceIn(0, Touch.SMOTION_ALGO_RANGE.max) ?: 0
+        smotionCoreNow = smotionCoreBefore
+        smotionAlgoNow = smotionAlgoBefore
         gameModeChanged = false
         superReportChanged = false
+        smotionChanged = false
         gameModeSwitch?.apply {
             setOnCheckedChangeListener(null)
             isChecked = gameModeBefore
@@ -97,6 +123,24 @@ class TouchTestActivity : Activity() {
                 Touch.setSuperReport(checked)
             }
         }
+        smotionCoreSwitch?.apply {
+            setOnCheckedChangeListener(null)
+            isChecked = smotionCoreBefore > 0
+            setOnCheckedChangeListener { _, checked ->
+                smotionChanged = true
+                smotionCoreNow = if (checked) SMOTION_TEST_LEVEL else 0
+                Touch.setSmotion(smotionCoreNow, smotionAlgoNow)
+            }
+        }
+        smotionAlgoSwitch?.apply {
+            setOnCheckedChangeListener(null)
+            isChecked = smotionAlgoBefore > 0
+            setOnCheckedChangeListener { _, checked ->
+                smotionChanged = true
+                smotionAlgoNow = if (checked) SMOTION_TEST_LEVEL else 0
+                Touch.setSmotion(smotionCoreNow, smotionAlgoNow)
+            }
+        }
     }
 
     /**
@@ -106,10 +150,12 @@ class TouchTestActivity : Activity() {
      */
     override fun onPause() {
         super.onPause()
+        if (smotionChanged) Touch.setSmotion(smotionCoreBefore, smotionAlgoBefore)
         if (gameModeChanged) Touch.setGameMode(gameModeBefore)
         if (gameModeChanged || superReportChanged) Touch.setSuperReport(superReportBefore)
         gameModeChanged = false
         superReportChanged = false
+        smotionChanged = false
     }
 
     private class RateView(context: Context) : View(context) {
@@ -213,5 +259,9 @@ class TouchTestActivity : Activity() {
         companion object {
             private const val SMOOTH_SAMPLES = 8
         }
+    }
+
+    companion object {
+        private const val SMOTION_TEST_LEVEL = 2
     }
 }

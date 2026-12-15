@@ -114,6 +114,13 @@
     <string name="tune_aim_sensitivity">Aim sensitivity</string>
     <string name="tune_tap_stability">Tap stability</string>
     <string name="tune_edge_filter">Edge rejection</string>
+    <string name="smotion_section_title">Xiaomi SMotion (Experimental)</string>
+    <string name="smotion_super_core_title">SMotion SuperCore</string>
+    <string name="smotion_super_core_summary">Hardware touch follow-up prediction for faster swipe response (off by default)</string>
+    <string name="smotion_super_core_level">SuperCore level</string>
+    <string name="smotion_super_algo_title">SMotion SuperAlgo</string>
+    <string name="smotion_super_algo_summary">Anti-jitter &amp; micro-aim stabilization filter in touch HAL (off by default)</string>
+    <string name="smotion_super_algo_level">SuperAlgo level</string>
     <string name="remove_game_title">Remove from games</string>
     <string name="remove_game_summary">It stays removed, also after an update</string>
     <string name="remove_game_message">This app will be treated like any other app again.</string>
@@ -125,6 +132,8 @@
     <string name="touch_test_title">Test polling rate</string>
     <string name="touch_test_game_mode">Game mode</string>
     <string name="touch_test_super_report">Super report</string>
+    <string name="touch_test_smotion_core">SMotion SuperCore</string>
+    <string name="touch_test_smotion_algo">SMotion SuperAlgo</string>
     <string name="touch_test_stats">peak: %1$d Hz    avg(1s): %2$d Hz</string>
     <string name="touch_test_hint">Touch and drag to measure</string>
     <string name="touch_test_keep_dragging">Keep dragging your finger…</string>

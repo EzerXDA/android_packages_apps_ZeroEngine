@@ -27,6 +27,12 @@ object Touch {
     const val PANEL_ORIENTATION = 8
     const val SUPER_REPORT = 202
     const val THP_REPORT_RATE = 1011
+    // GameTurboTool SMotion modes (Xiaomi ITouchFeature HAL only)
+    const val SMOTION_SUPER_CORE = 10001
+    const val SMOTION_SUPER_ALGO = 10003
+    const val SMOTION_MISTOUCH = 10004
+    const val SMOTION_HOTAREA = 10005
+    const val SMOTION_GAME_START = 10101
 
     const val RATE_DEFAULT = 120
     const val RATE_SUPER = 240
@@ -45,6 +51,10 @@ object Touch {
 
     /** Expert mode replaces the manual values with one of the driver's presets. */
     val EXPERT_RANGE = Range(1, 3, 1)
+
+    /** Xiaomi SMotion SuperCore (follow-up) and SuperAlgo (anti-jitter) levels: 1..3 (0 = off). */
+    val SMOTION_CORE_RANGE = Range(1, 3, 1)
+    val SMOTION_ALGO_RANGE = Range(1, 3, 2)
 
     private val backends = listOf<TouchBackend>(HalBackend, SysfsBackend)
 
@@ -103,6 +113,30 @@ object Touch {
         val rate = if (enabled) RATE_SUPER else RATE_DEFAULT
         current.setModeValue(THP_REPORT_RATE, rate)
         current.setModeValue(SUPER_REPORT, if (enabled) 1 else 0)
+    }
+
+    /** Whether the active backend supports Xiaomi GameTurboTool SMotion modes. */
+    fun isSmotionSupported(): Boolean = current.id == Backend.HAL && HalBackend.isAvailable()
+
+    /**
+     * Configures Xiaomi GameTurboTool SMotion SuperCore (10001) and SuperAlgo (10003).
+     * Levels are 0 (off) or 1..3. Only supported on the ITouchFeature HAL backend.
+     */
+    fun setSmotion(superCoreLevel: Int, superAlgoLevel: Int) {
+        if (current.id != Backend.HAL) return
+        val core = superCoreLevel.coerceIn(0, SMOTION_CORE_RANGE.max)
+        val algo = superAlgoLevel.coerceIn(0, SMOTION_ALGO_RANGE.max)
+        if (core > 0 || algo > 0) {
+            Log.i(TAG, "SMotion on: SuperCore=$core SuperAlgo=$algo")
+            current.setModeValue(SMOTION_GAME_START, 1)
+            current.setModeValue(SMOTION_SUPER_CORE, core)
+            current.setModeValue(SMOTION_SUPER_ALGO, algo)
+        } else {
+            Log.i(TAG, "SMotion off")
+            current.setModeValue(SMOTION_SUPER_CORE, 0)
+            current.setModeValue(SMOTION_SUPER_ALGO, 0)
+            current.setModeValue(SMOTION_GAME_START, 0)
+        }
     }
 
     fun setPanelOrientation(rotation: Int) = current.setModeValue(PANEL_ORIENTATION, rotation)

@@ -86,6 +86,10 @@ private val DEBUG_MODES =
         "Panel_Orientation" to Touch.PANEL_ORIENTATION,
         "Report_Rate" to 9,
         "Super_Report" to Touch.SUPER_REPORT,
+        "THP_Report_Rate" to Touch.THP_REPORT_RATE,
+        "SMotion_SuperCore" to Touch.SMOTION_SUPER_CORE,
+        "SMotion_SuperAlgo" to Touch.SMOTION_SUPER_ALGO,
+        "SMotion_GameStart" to Touch.SMOTION_GAME_START,
     )
 
 private fun format(query: ModeQuery): String {

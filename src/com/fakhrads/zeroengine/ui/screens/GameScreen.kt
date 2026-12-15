@@ -69,6 +69,7 @@ import com.fakhrads.zeroengine.games.Profile
 import com.fakhrads.zeroengine.platform.RomPlatform
 import com.fakhrads.zeroengine.thermal.ThermalPolicy
 import com.fakhrads.zeroengine.thermal.ThermalScenario
+import com.fakhrads.zeroengine.touch.Backend
 import com.fakhrads.zeroengine.touch.Touch
 import com.fakhrads.zeroengine.ui.KPROFILES_MODES
 import com.fakhrads.zeroengine.ui.appLabel
@@ -160,6 +161,10 @@ fun GameScreen(pkg: String, onBack: () -> Unit) {
     val audioNow = remember(pkg, prefsVersion) { prefs.audioPreset(pkg) }
     val touchOn = remember(pkg, prefsVersion) { prefs.touchGameMode(pkg) }
     val expertOn = remember(pkg, prefsVersion) { prefs.isExpert(pkg) }
+    val smotionCoreOn = remember(pkg, prefsVersion) { prefs.smotionSuperCoreEnabled(pkg) }
+    val smotionCoreLevel = remember(pkg, prefsVersion) { prefs.smotionSuperCoreLevel(pkg) }
+    val smotionAlgoOn = remember(pkg, prefsVersion) { prefs.smotionSuperAlgoEnabled(pkg) }
+    val smotionAlgoLevel = remember(pkg, prefsVersion) { prefs.smotionSuperAlgoLevel(pkg) }
     val globalThermal = rememberPref { prefs.thermalMode }
     val appThermal = rememberPref(pkg) { prefs.appThermalProfile(pkg) }
     val globalKProfiles = rememberPref { prefs.kprofilesMode }
@@ -433,6 +438,43 @@ fun GameScreen(pkg: String, onBack: () -> Unit) {
                                         onValueChange = { prefs.setTuning(pkg, mode, it) }
                                     )
                                 }
+                            }
+                        }
+                        if (Touch.backend == Backend.HAL) {
+                            SubSectionLabel(stringResource(R.string.smotion_section_title))
+                            SettingSwitch(
+                                title = stringResource(R.string.smotion_super_core_title),
+                                subtitle = stringResource(R.string.smotion_super_core_summary),
+                                checked = smotionCoreOn,
+                                enabled = touchOn,
+                                onCheckedChange = { prefs.setSmotionSuperCoreEnabled(pkg, it) }
+                            )
+                            AnimatedVisibility(visible = smotionCoreOn) {
+                                SettingSlider(
+                                    title = stringResource(R.string.smotion_super_core_level),
+                                    value = smotionCoreLevel,
+                                    min = Touch.SMOTION_CORE_RANGE.min,
+                                    max = Touch.SMOTION_CORE_RANGE.max,
+                                    enabled = touchOn,
+                                    onValueChange = { prefs.setSmotionSuperCoreLevel(pkg, it) }
+                                )
+                            }
+                            SettingSwitch(
+                                title = stringResource(R.string.smotion_super_algo_title),
+                                subtitle = stringResource(R.string.smotion_super_algo_summary),
+                                checked = smotionAlgoOn,
+                                enabled = touchOn,
+                                onCheckedChange = { prefs.setSmotionSuperAlgoEnabled(pkg, it) }
+                            )
+                            AnimatedVisibility(visible = smotionAlgoOn) {
+                                SettingSlider(
+                                    title = stringResource(R.string.smotion_super_algo_level),
+                                    value = smotionAlgoLevel,
+                                    min = Touch.SMOTION_ALGO_RANGE.min,
+                                    max = Touch.SMOTION_ALGO_RANGE.max,
+                                    enabled = touchOn,
+                                    onValueChange = { prefs.setSmotionSuperAlgoLevel(pkg, it) }
+                                )
                             }
                         }
                     }
