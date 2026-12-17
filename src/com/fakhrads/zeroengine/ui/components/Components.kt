@@ -1191,10 +1191,10 @@ fun FloatingNavToolbar(
             color = serene.dockContainer,
             border = BorderStroke(1.dp, serene.dockBorder),
             modifier = Modifier.shadow(
-                elevation = 16.dp,
+                elevation = if (serene.isDark) 16.dp else 10.dp,
                 shape = CircleShape,
-                ambientColor = Color.Black.copy(alpha = 0.45f),
-                spotColor = Color.Black.copy(alpha = 0.55f)
+                ambientColor = Color.Black.copy(alpha = if (serene.isDark) 0.45f else 0.12f),
+                spotColor = Color.Black.copy(alpha = if (serene.isDark) 0.55f else 0.16f)
             )
         ) {
             Row(

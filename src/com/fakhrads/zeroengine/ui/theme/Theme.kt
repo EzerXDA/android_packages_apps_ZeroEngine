@@ -107,13 +107,13 @@ private fun buildSerenePalette(scheme: ColorScheme, dark: Boolean): SerenePalett
             dockBorder = Color.White.copy(alpha = 0.08f),
         )
     } else {
-        val canvas = scheme.surfaceContainerLowest
-        val card = scheme.surfaceContainerLow
-        val well = scheme.surfaceContainer
+        val canvas = scheme.surfaceContainer
+        val card = scheme.surfaceContainerLowest
+        val well = scheme.surfaceContainerLow
         val wellElevated = scheme.surfaceContainerHigh
-        val heroStart = lerp(scheme.primaryContainer, Color.White, 0.12f)
-        val heroEnd = lerp(scheme.primaryContainer, scheme.surfaceContainerHigh, 0.35f)
-        val tonalActive = scheme.primaryContainer.copy(alpha = 0.65f)
+        val heroStart = lerp(scheme.primaryContainer, Color.White, 0.08f)
+        val heroEnd = lerp(scheme.primaryContainer, scheme.surfaceContainerLow, 0.28f)
+        val tonalActive = scheme.primaryContainer.copy(alpha = 0.56f)
         SerenePalette(
             isDark = false,
             canvas = canvas,
@@ -125,11 +125,11 @@ private fun buildSerenePalette(scheme: ColorScheme, dark: Boolean): SerenePalett
             heroOffStart = wellElevated,
             heroOffEnd = well,
             heroOnContent = scheme.onPrimaryContainer,
-            heroPillBg = Color.White.copy(alpha = 0.58f),
-            heroEmblemBg = Color.White.copy(alpha = 0.70f),
+            heroPillBg = Color.White.copy(alpha = 0.62f),
+            heroEmblemBg = Color.White.copy(alpha = 0.78f),
             tonalActive = tonalActive,
-            dockContainer = scheme.surfaceContainerHigh.copy(alpha = 0.95f),
-            dockBorder = scheme.outlineVariant.copy(alpha = 0.35f),
+            dockContainer = scheme.surfaceContainerLowest.copy(alpha = 0.95f),
+            dockBorder = scheme.outlineVariant.copy(alpha = 0.28f),
         )
     }
 }
