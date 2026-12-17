@@ -89,7 +89,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -743,14 +742,14 @@ data class HeroStat(val label: String, val value: String)
 
 /**
  * Serene Silk-Wave Hero Card matching ZeroDolby's approved v3 editorial design:
- * monotone Monet gradient + animated 3-layer silk ribbons + floating frosted center icon medallion
- * + optional top chips, bottom switch, and translucent glass telemetry stat boxes.
+ * monotone Monet gradient + animated 3-layer silk ribbons + optional top chips,
+ * bottom switch, and translucent glass telemetry stat boxes (clean without a center medallion).
  */
 @Composable
 fun HeroCard(
     title: String,
     subtitle: String,
-    icon: ImageVector,
+    @Suppress("UNUSED_PARAMETER") icon: ImageVector,
     active: Boolean,
     modifier: Modifier = Modifier,
     stats: List<HeroStat> = emptyList(),
@@ -773,12 +772,6 @@ fun HeroCard(
         label = "hero_end"
     )
     val contentColor = if (active) serene.heroOnContent else colors.onSurfaceVariant
-    val emblemTint = if (active) colors.primary else colors.onSurfaceVariant
-    val emblemScale by animateFloatAsState(
-        targetValue = if (active) 1f else 0.94f,
-        animationSpec = tween(350),
-        label = "hero_emblem_scale"
-    )
 
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -811,50 +804,7 @@ fun HeroCard(
                     ) {
                         chips.forEach { (chipIcon, label) -> StatusChip(chipIcon, label, contentColor) }
                     }
-                    Spacer(modifier = Modifier.height(6.dp))
-                }
-
-                // Centered frosted circular focal medallion with soft Monet moonlight glow
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 8.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(88.dp)
-                            .scale(emblemScale),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (active) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .background(
-                                        Brush.radialGradient(
-                                            0f to colors.primary.copy(alpha = 0.24f),
-                                            0.65f to colors.primary.copy(alpha = 0.06f),
-                                            1f to Color.Transparent
-                                        )
-                                    )
-                            )
-                        }
-                        Box(
-                            modifier = Modifier
-                                .size(62.dp)
-                                .clip(CircleShape)
-                                .background(serene.heroEmblemBg),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = icon,
-                                contentDescription = null,
-                                tint = emblemTint,
-                                modifier = Modifier.size(28.dp)
-                            )
-                        }
-                    }
+                    Spacer(modifier = Modifier.height(16.dp))
                 }
 
                 Row(
@@ -869,7 +819,7 @@ fun HeroCard(
                             fontWeight = FontWeight.SemiBold,
                             color = contentColor
                         )
-                        Spacer(modifier = Modifier.height(2.dp))
+                        Spacer(modifier = Modifier.height(3.dp))
                         Text(
                             text = subtitle,
                             style = MaterialTheme.typography.bodySmall,
