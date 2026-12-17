@@ -75,7 +75,6 @@ import com.fakhrads.zeroengine.ui.KPROFILES_MODES
 import com.fakhrads.zeroengine.ui.appLabel
 import com.fakhrads.zeroengine.ui.theme.SereneTheme
 import com.fakhrads.zeroengine.ui.components.Choice
-import com.fakhrads.zeroengine.ui.theme.SereneTheme
 import com.fakhrads.zeroengine.ui.components.ChoiceBottomSheet
 import com.fakhrads.zeroengine.ui.components.ConfirmDialog
 import com.fakhrads.zeroengine.ui.components.FooterText
