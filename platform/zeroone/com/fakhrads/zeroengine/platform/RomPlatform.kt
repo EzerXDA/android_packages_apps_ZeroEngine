@@ -10,6 +10,7 @@ import android.content.Context
 import android.content.res.Resources
 import android.net.Uri
 import android.os.ServiceManager
+import android.os.SystemProperties
 import android.os.UserHandle
 import android.provider.Settings
 import android.util.BoostFramework
@@ -146,6 +147,7 @@ object RomPlatform {
      */
     private const val PERF_SCHED_BOOST = 0x40C00000
     private const val PERF_HAL = "vendor.qti.hardware.perf2.IPerf/default"
+    private const val PROP_BOOST_FRAMEWORK_SUPPORTED = "ro.zeroone.boost_framework.supported"
     private var perfLock: BoostFramework? = null
 
     /** Whether perfd runs and the framework sends it BoostFramework's requests. */
@@ -153,7 +155,9 @@ object RomPlatform {
         runCatching {
             val res = Resources.getSystem()
             val id = res.getIdentifier("config_supportsBoostFramework", "bool", "android")
-            id != 0 && res.getBoolean(id) && ServiceManager.isDeclared(PERF_HAL)
+            val supported = (id != 0 && res.getBoolean(id))
+                || SystemProperties.getBoolean(PROP_BOOST_FRAMEWORK_SUPPORTED, false)
+            supported && ServiceManager.isDeclared(PERF_HAL)
         }
             .onFailure { Log.e(TAG, "Cannot check for perfd", it) }
             .getOrDefault(false)
