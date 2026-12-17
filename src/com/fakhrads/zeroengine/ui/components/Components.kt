@@ -213,6 +213,7 @@ fun SilkWaveBackdrop(
         animationSpec = tween(400),
         label = "silk_alpha"
     )
+    val isDark = SereneTheme.palette.isDark
 
     Canvas(modifier = modifier) {
         val w = size.width
@@ -221,19 +222,24 @@ fun SilkWaveBackdrop(
         val drift2 = sin(phase + 2.1f) * h * 0.055f
         val drift3 = sin(phase + 4.2f) * h * 0.035f
 
+        val strokeAlpha1 = if (isDark) 0.34f else 0.24f
+        val strokeAlpha2 = if (isDark) 0.24f else 0.16f
+        val veilColor = if (isDark) accentColor else Color.White
+        val veilAlpha = if (isDark) 0.14f else 0.36f
+
         val strokeBrush1 = Brush.horizontalGradient(
             0f to Color.Transparent,
-            0.5f to accentColor.copy(alpha = 0.34f * waveAlpha),
+            0.5f to accentColor.copy(alpha = strokeAlpha1 * waveAlpha),
             1f to Color.Transparent
         )
         val strokeBrush2 = Brush.horizontalGradient(
             0f to Color.Transparent,
-            0.5f to accentColor.copy(alpha = 0.24f * waveAlpha),
+            0.5f to accentColor.copy(alpha = strokeAlpha2 * waveAlpha),
             1f to Color.Transparent
         )
         val veilBrush = Brush.horizontalGradient(
             0f to Color.Transparent,
-            0.5f to accentColor.copy(alpha = 0.14f * waveAlpha),
+            0.5f to veilColor.copy(alpha = veilAlpha * waveAlpha),
             1f to Color.Transparent
         )
 
