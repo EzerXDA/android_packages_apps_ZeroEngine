@@ -4,7 +4,7 @@
      SPDX-License-Identifier: Apache-2.0
 -->
 <resources>
-    <!-- The screens are Compose (ZeroTheme); this only sets the window, like LunarisDolby -->
+    <!-- The screens are Compose (ZeroTheme); this only sets the window, like ZeroDolby -->
     <style name="Theme.ZeroEngine" parent="android:Theme.DeviceDefault.NoActionBar">
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>

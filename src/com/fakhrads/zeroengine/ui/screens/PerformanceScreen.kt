@@ -91,6 +91,7 @@ import com.fakhrads.zeroengine.ui.components.HeroCard
 import com.fakhrads.zeroengine.ui.components.HeroStat
 import com.fakhrads.zeroengine.ui.components.NavRow
 import com.fakhrads.zeroengine.ui.components.PickerRow
+import com.fakhrads.zeroengine.ui.components.SereneOrbButton
 import com.fakhrads.zeroengine.ui.components.SettingSlider
 import com.fakhrads.zeroengine.ui.components.SettingSwitch
 import com.fakhrads.zeroengine.ui.components.SettingsCard
@@ -104,6 +105,7 @@ import com.fakhrads.zeroengine.ui.rememberPrefsVersion
 import com.fakhrads.zeroengine.ui.systemModeLabel
 import com.fakhrads.zeroengine.ui.systemModeSummary
 import com.fakhrads.zeroengine.ui.thermalLabel
+import com.fakhrads.zeroengine.ui.theme.SereneTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -176,33 +178,41 @@ fun PerformanceScreen(tabs: TabNav, open: (String) -> Unit, onTouchTest: () -> U
 
     TabScaffold(
         title = stringResource(R.string.nav_device),
+        subtitle = stringResource(R.string.hero_status_subtitle),
         navItems = tabs.items,
         currentRoute = tabs.current,
         onNavigate = tabs.navigate,
         actions = {
-            IconButton(onClick = { open(Routes.ABOUT) }) {
-                Icon(Icons.Default.Info, contentDescription = stringResource(R.string.about_title))
-            }
-            IconButton(onClick = { menu = true }) {
-                Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.overlay_more))
-            }
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.touch_test_title)) },
-                    leadingIcon = { Icon(Icons.Default.TouchApp, contentDescription = null) },
-                    onClick = {
-                        menu = false
-                        onTouchTest()
-                    }
+            SereneOrbButton(
+                icon = Icons.Default.Info,
+                contentDescription = stringResource(R.string.about_title),
+                onClick = { open(Routes.ABOUT) }
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Box {
+                SereneOrbButton(
+                    icon = Icons.Default.MoreVert,
+                    contentDescription = stringResource(R.string.overlay_more),
+                    onClick = { menu = true }
                 )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.debug_title)) },
-                    leadingIcon = { Icon(Icons.Default.Tune, contentDescription = null) },
-                    onClick = {
-                        menu = false
-                        open(Routes.DEBUG)
-                    }
-                )
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.touch_test_title)) },
+                        leadingIcon = { Icon(Icons.Default.TouchApp, contentDescription = null) },
+                        onClick = {
+                            menu = false
+                            onTouchTest()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.debug_title)) },
+                        leadingIcon = { Icon(Icons.Default.Tune, contentDescription = null) },
+                        onClick = {
+                            menu = false
+                            open(Routes.DEBUG)
+                        }
+                    )
+                }
             }
         }
     ) {
@@ -482,22 +492,22 @@ private fun SystemModeGrid(
 ) {
     val haptic = rememberHaptic()
     val colors = MaterialTheme.colorScheme
+    val serene = SereneTheme.palette
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .alpha(if (enabled) 1f else 0.45f),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         SystemMode.entries.chunked(2).forEach { pair ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 pair.forEach { mode ->
                     val isSelected = mode == selected
                     val bg by animateColorAsState(
-                        if (isSelected) colors.primaryContainer
-                        else colors.surfaceVariant.copy(alpha = 0.6f),
+                        if (isSelected) serene.tonalActive else serene.well,
                         label = "sysmode_bg"
                     )
                     Surface(
@@ -511,13 +521,12 @@ private fun SystemModeGrid(
                         modifier = Modifier
                             .weight(1f)
                             .squishable(enabled, scaleDown = 0.95f),
-                        shape = MaterialTheme.shapes.large,
-                        color = bg,
-                        border = if (isSelected) BorderStroke(1.5.dp, colors.primary) else null
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(22.dp),
+                        color = bg
                     ) {
                         Column(
                             modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -530,7 +539,7 @@ private fun SystemModeGrid(
                                         .clip(CircleShape)
                                         .background(
                                             if (isSelected) colors.primary
-                                            else colors.onSurfaceVariant.copy(alpha = 0.12f)
+                                            else serene.wellElevated
                                         ),
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -552,9 +561,9 @@ private fun SystemModeGrid(
                             }
                             Text(
                                 text = stringResource(systemModeLabel(mode)),
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                                color = if (isSelected) colors.onPrimaryContainer else colors.onSurface,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colors.onSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )

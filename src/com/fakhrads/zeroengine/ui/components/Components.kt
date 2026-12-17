@@ -9,14 +9,22 @@ import android.view.HapticFeedbackConstants
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -40,11 +48,13 @@ import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -53,15 +63,11 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FloatingToolbarDefaults
-import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
@@ -71,10 +77,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.ToggleButtonDefaults
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -87,13 +89,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -104,8 +107,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.fakhrads.zeroengine.ui.theme.SereneTheme
 import kotlinx.coroutines.delay
+import kotlin.math.PI
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /** Haptic feedback through the view, which needs no permission. */
 @Composable
@@ -122,7 +128,7 @@ object Haptic {
     const val CONFIRM = HapticFeedbackConstants.CONFIRM
 }
 
-/** Shrinks a little while pressed, like the tiles in LunarisDolby. */
+/** Shrinks a little while pressed, like the tiles in ZeroDolby. */
 @Composable
 fun Modifier.squishable(enabled: Boolean = true, scaleDown: Float = 0.94f): Modifier {
     var pressed by remember { mutableStateOf(false) }
@@ -149,16 +155,141 @@ fun Modifier.squishable(enabled: Boolean = true, scaleDown: Float = 0.94f): Modi
         }
 }
 
+/** Soft circular orb action button used in top bars, matching ZeroDolby. */
+@Composable
+fun SereneOrbButton(
+    icon: ImageVector,
+    contentDescription: String?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    tint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    containerColor: Color = SereneTheme.palette.well
+) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier
+            .size(40.dp)
+            .squishable(scaleDown = 0.92f),
+        shape = CircleShape,
+        color = containerColor
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = tint,
+                modifier = Modifier.size(19.dp)
+            )
+        }
+    }
+}
+
+/**
+ * Three-layer luminous silk ribbon backdrop shared with ZeroDolby.
+ * Gently drifts when [active] is true, and settles calmly when inactive.
+ */
+@Composable
+fun SilkWaveBackdrop(
+    active: Boolean,
+    accentColor: Color,
+    modifier: Modifier = Modifier
+) {
+    val phase = if (active) {
+        val transition = rememberInfiniteTransition(label = "silk_waves")
+        transition.animateFloat(
+            initialValue = 0f,
+            targetValue = (2.0 * PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 8500, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "silk_phase"
+        ).value
+    } else {
+        0f
+    }
+
+    val waveAlpha by animateFloatAsState(
+        targetValue = if (active) 1f else 0.20f,
+        animationSpec = tween(400),
+        label = "silk_alpha"
+    )
+
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val drift1 = sin(phase) * h * 0.045f
+        val drift2 = sin(phase + 2.1f) * h * 0.055f
+        val drift3 = sin(phase + 4.2f) * h * 0.035f
+
+        val strokeBrush1 = Brush.horizontalGradient(
+            0f to Color.Transparent,
+            0.5f to accentColor.copy(alpha = 0.34f * waveAlpha),
+            1f to Color.Transparent
+        )
+        val strokeBrush2 = Brush.horizontalGradient(
+            0f to Color.Transparent,
+            0.5f to accentColor.copy(alpha = 0.24f * waveAlpha),
+            1f to Color.Transparent
+        )
+        val veilBrush = Brush.horizontalGradient(
+            0f to Color.Transparent,
+            0.5f to accentColor.copy(alpha = 0.14f * waveAlpha),
+            1f to Color.Transparent
+        )
+
+        val p1 = Path().apply {
+            moveTo(-w * 0.06f, h * 0.50f + drift1)
+            cubicTo(
+                w * 0.17f, h * 0.25f - drift1,
+                w * 0.36f, h * 0.72f + drift2,
+                w * 0.56f, h * 0.46f - drift1 * 0.6f
+            )
+            cubicTo(
+                w * 0.74f, h * 0.24f + drift2,
+                w * 0.88f, h * 0.62f - drift1,
+                w * 1.06f, h * 0.43f + drift1
+            )
+        }
+        val p2 = Path().apply {
+            moveTo(-w * 0.06f, h * 0.56f + drift2)
+            cubicTo(
+                w * 0.22f, h * 0.75f - drift2,
+                w * 0.40f, h * 0.24f + drift1,
+                w * 0.63f, h * 0.54f - drift2 * 0.7f
+            )
+            cubicTo(
+                w * 0.79f, h * 0.74f + drift1,
+                w * 0.92f, h * 0.37f - drift2,
+                w * 1.06f, h * 0.52f + drift2
+            )
+        }
+        val veil = Path().apply {
+            moveTo(-w * 0.06f, h * 0.45f + drift3)
+            cubicTo(
+                w * 0.25f, h * 0.64f - drift3,
+                w * 0.46f, h * 0.35f + drift1 * 0.7f,
+                w * 0.68f, h * 0.59f - drift3
+            )
+            cubicTo(
+                w * 0.83f, h * 0.73f + drift3,
+                w * 0.94f, h * 0.46f - drift1 * 0.5f,
+                w * 1.06f, h * 0.55f + drift3
+            )
+            lineTo(w * 1.06f, h)
+            lineTo(-w * 0.06f, h)
+            close()
+        }
+
+        drawPath(veil, brush = veilBrush)
+        drawPath(p2, brush = strokeBrush2, style = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round))
+        drawPath(p1, brush = strokeBrush1, style = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round))
+    }
+}
+
 /** How long a switch shows what was tapped while its owner has not caught up. */
 private const val TAPPED_MS = 2000L
 
-/**
- * What a switch shows: the value its owner holds, except right after a tap, when it shows what was
- * tapped without waiting for the owner. Some switches only change when a write to the kernel or
- * the HAL has finished and the screen has been told, and a switch that waits for that feels
- * broken. When the owner takes the value up, or does not within [TAPPED_MS] (the write failed, or a
- * confirmation was dismissed), the switch goes back to what the owner holds.
- */
 @Stable
 private class SwitchTap(private val enabled: Boolean) {
     var tapped by mutableStateOf<Boolean?>(null)
@@ -183,7 +314,7 @@ private fun rememberSwitchTap(checked: Boolean, optimistic: Boolean): SwitchTap 
     return tap
 }
 
-/** A titled card with an icon badge, the main building block of every screen. */
+/** A calm 28dp borderless editorial card with a circular tonal icon orb. */
 @Composable
 fun SettingsCard(
     title: String,
@@ -191,39 +322,43 @@ fun SettingsCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val colors = MaterialTheme.colorScheme
+    val serene = SereneTheme.palette
+
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.extraLarge,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceBright)
+        colors = CardDefaults.cardColors(containerColor = serene.card),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
-        Column(modifier = Modifier.padding(20.dp)) {
+        Column(modifier = Modifier.padding(18.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(bottom = 16.dp)
+                modifier = Modifier.padding(bottom = 14.dp)
             ) {
-                Surface(
-                    modifier = Modifier.size(40.dp),
-                    shape = MaterialTheme.shapes.medium,
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(serene.tonalActive),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = colors.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
                 }
                 Spacer(modifier = Modifier.width(12.dp))
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.onSurface
                 )
             }
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
         }
     }
 }
@@ -237,16 +372,15 @@ fun SettingSwitch(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     icon: ImageVector? = null,
-    /** False where a tap opens a confirmation instead of changing anything yet. */
     optimistic: Boolean = true
 ) {
     val haptic = rememberHaptic()
     val colors = MaterialTheme.colorScheme
+    val serene = SereneTheme.palette
     val tap = rememberSwitchTap(checked, optimistic)
     val shown = tap.shown(checked)
     val container by animateColorAsState(
-        if (shown && enabled) colors.primaryContainer.copy(alpha = 0.5f)
-        else colors.surfaceVariant.copy(alpha = 0.6f),
+        if (shown && enabled) serene.tonalActive else serene.well,
         label = "switch_row"
     )
     val toggle = { value: Boolean ->
@@ -260,11 +394,11 @@ fun SettingSwitch(
         modifier = modifier
             .fillMaxWidth()
             .alpha(if (enabled) 1f else 0.5f),
-        shape = MaterialTheme.shapes.large,
+        shape = RoundedCornerShape(20.dp),
         color = container
     ) {
         Row(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             icon?.let {
@@ -272,7 +406,7 @@ fun SettingSwitch(
                     imageVector = it,
                     contentDescription = null,
                     tint = if (shown) colors.primary else colors.onSurfaceVariant,
-                    modifier = Modifier.size(24.dp)
+                    modifier = Modifier.size(20.dp)
                 )
                 Spacer(modifier = Modifier.width(12.dp))
             }
@@ -284,6 +418,7 @@ fun SettingSwitch(
                     color = colors.onSurface
                 )
                 if (!subtitle.isNullOrEmpty()) {
+                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.bodySmall,
@@ -322,12 +457,14 @@ fun SettingSlider(
     valueLabel: (Int) -> String = { it.toString() }
 ) {
     val haptic = rememberHaptic()
-    // Follows the finger while dragging; the caller is told about whole steps only
+    val colors = MaterialTheme.colorScheme
+    val serene = SereneTheme.palette
     var dragging by remember { mutableStateOf<Float?>(null) }
     val shown = dragging?.let { snap(it, min, step) } ?: value
-    Column(modifier = modifier
-        .fillMaxWidth()
-        .alpha(if (enabled) 1f else 0.5f)
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .alpha(if (enabled) 1f else 0.5f)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -335,21 +472,21 @@ fun SettingSlider(
         ) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = colors.onSurface,
                 modifier = Modifier.weight(1f)
             )
             Surface(
-                shape = MaterialTheme.shapes.small,
-                color = MaterialTheme.colorScheme.primaryContainer
+                shape = CircleShape,
+                color = serene.tonalActive
             ) {
                 Text(
                     text = valueLabel(shown),
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                    color = colors.primary,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                 )
             }
         }
@@ -369,9 +506,9 @@ fun SettingSlider(
             valueRange = min.toFloat()..max.toFloat(),
             steps = ((max - min) / step - 1).coerceAtLeast(0),
             colors = SliderDefaults.colors(
-                thumbColor = MaterialTheme.colorScheme.primary,
-                activeTrackColor = MaterialTheme.colorScheme.primary,
-                inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant
+                thumbColor = colors.primary,
+                activeTrackColor = colors.primary,
+                inactiveTrackColor = serene.wellElevated
             )
         )
     }
@@ -386,7 +523,7 @@ data class Choice<T>(
     val icon: ImageVector? = null
 )
 
-/** One selectable tile per option, the selected one highlighted (radio buttons, restyled). */
+/** Serene borderless selectable choice tiles. */
 @Composable
 fun <T> ChoiceList(
     choices: List<Choice<T>>,
@@ -396,6 +533,9 @@ fun <T> ChoiceList(
     enabled: Boolean = true
 ) {
     val haptic = rememberHaptic()
+    val colors = MaterialTheme.colorScheme
+    val serene = SereneTheme.palette
+
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -404,10 +544,13 @@ fun <T> ChoiceList(
     ) {
         choices.forEach { choice ->
             val isSelected = choice.value == selected
-            val colors = MaterialTheme.colorScheme
             val container by animateColorAsState(
-                if (isSelected) colors.primaryContainer else colors.surfaceVariant.copy(alpha = 0.6f),
+                if (isSelected) serene.tonalActive else serene.well,
                 label = "choice"
+            )
+            val corner by animateDpAsState(
+                if (isSelected) 24.dp else 18.dp,
+                label = "choice_corner"
             )
             Surface(
                 onClick = {
@@ -419,23 +562,22 @@ fun <T> ChoiceList(
                 enabled = enabled,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .squishable(enabled),
-                shape = if (isSelected) MaterialTheme.shapes.extraLarge else MaterialTheme.shapes.large,
-                color = container,
-                border = if (isSelected) BorderStroke(2.dp, colors.primary) else null
+                    .squishable(enabled, scaleDown = 0.96f),
+                shape = RoundedCornerShape(corner),
+                color = container
             ) {
                 Row(
-                    modifier = Modifier.padding(16.dp),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     choice.icon?.let {
                         Box(
                             modifier = Modifier
-                                .size(40.dp)
+                                .size(36.dp)
                                 .clip(CircleShape)
                                 .background(
                                     if (isSelected) colors.primary
-                                    else colors.onSurfaceVariant.copy(alpha = 0.1f)
+                                    else serene.wellElevated
                                 ),
                             contentAlignment = Alignment.Center
                         ) {
@@ -443,7 +585,7 @@ fun <T> ChoiceList(
                                 imageVector = it,
                                 contentDescription = null,
                                 tint = if (isSelected) colors.onPrimary else colors.onSurfaceVariant,
-                                modifier = Modifier.size(22.dp)
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                         Spacer(modifier = Modifier.width(12.dp))
@@ -452,15 +594,15 @@ fun <T> ChoiceList(
                         Text(
                             text = choice.title,
                             style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (isSelected) colors.onPrimaryContainer else colors.onSurface
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                            color = colors.onSurface
                         )
                         if (!choice.summary.isNullOrEmpty()) {
+                            Spacer(modifier = Modifier.height(2.dp))
                             Text(
                                 text = choice.summary,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = if (isSelected) colors.onPrimaryContainer.copy(alpha = 0.8f)
-                                else colors.onSurfaceVariant
+                                color = colors.onSurfaceVariant
                             )
                         }
                     }
@@ -469,7 +611,8 @@ fun <T> ChoiceList(
                         Icon(
                             imageVector = Icons.Rounded.Check,
                             contentDescription = null,
-                            tint = colors.primary
+                            tint = colors.primary,
+                            modifier = Modifier.size(19.dp)
                         )
                     }
                 }
@@ -478,7 +621,7 @@ fun <T> ChoiceList(
     }
 }
 
-/** A row that opens another screen. */
+/** A calm row that opens another screen. */
 @Composable
 fun NavRow(
     title: String,
@@ -490,6 +633,9 @@ fun NavRow(
     leading: (@Composable () -> Unit)? = null
 ) {
     val haptic = rememberHaptic()
+    val colors = MaterialTheme.colorScheme
+    val serene = SereneTheme.palette
+
     Surface(
         onClick = {
             haptic(Haptic.CLICK)
@@ -500,11 +646,11 @@ fun NavRow(
             .fillMaxWidth()
             .alpha(if (enabled) 1f else 0.5f)
             .squishable(enabled, scaleDown = 0.97f),
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+        shape = RoundedCornerShape(20.dp),
+        color = serene.well
     ) {
         Row(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             when {
@@ -513,12 +659,20 @@ fun NavRow(
                     Spacer(modifier = Modifier.width(12.dp))
                 }
                 icon != null -> {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(24.dp)
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(serene.wellElevated),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = colors.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                     Spacer(modifier = Modifier.width(12.dp))
                 }
             }
@@ -527,22 +681,24 @@ fun NavRow(
                     text = title,
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = colors.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 if (!summary.isNullOrEmpty()) {
+                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = summary,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = colors.onSurfaceVariant
                     )
                 }
             }
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                tint = colors.onSurfaceVariant,
+                modifier = Modifier.size(20.dp)
             )
         }
     }
@@ -561,53 +717,34 @@ fun FooterText(text: String, modifier: Modifier = Modifier) {
 
 @Composable
 fun StatusChip(icon: ImageVector, label: String, contentColor: Color) {
+    val serene = SereneTheme.palette
     Surface(
         shape = CircleShape,
-        color = contentColor.copy(alpha = 0.12f),
+        color = serene.heroPillBg,
         contentColor = contentColor
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(16.dp))
+            Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(14.dp))
             Spacer(modifier = Modifier.width(6.dp))
-            Text(text = label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1
+            )
         }
     }
 }
 
 data class HeroStat(val label: String, val value: String)
 
-/** WCAG contrast ratio of [ink] drawn over [background]. */
-private fun contrastOver(ink: Color, background: Color): Float {
-    val a = ink.compositeOver(background).luminance() + 0.05f
-    val b = background.luminance() + 0.05f
-    return maxOf(a, b) / minOf(a, b)
-}
-
 /**
- * The far end of the hero gradient, darkened (under light text) or lightened (under dark text)
- * until the dimmest hero text, the stat labels at 75 percent of [ink], reads on it at 4.5:1, or as
- * well as on [start] when even [start] falls short of that. The text uses the start container's
- * ink, and some palettes give a tertiary container far lighter than the primary one in dark mode,
- * which washed the right side of the card out. The end keeps its hue, so the card stays a
- * gradient; a palette whose two containers already contrast with the ink is left as it is.
- */
-private fun readableGradientEnd(start: Color, end: Color, ink: Color): Color {
-    val dim = ink.copy(alpha = 0.75f)
-    val target = minOf(4.5f, contrastOver(dim, start))
-    val toward = if (ink.luminance() > 0.5f) Color.Black else Color.White
-    for (step in 0..20) {
-        val candidate = lerp(end, toward, step / 20f)
-        if (contrastOver(dim, candidate) >= target) return candidate
-    }
-    return start
-}
-
-/**
- * The gradient card at the top of a screen: a headline, a line under it, an optional switch,
- * stat boxes and chips. Bright while [active], muted otherwise.
+ * Serene Silk-Wave Hero Card matching ZeroDolby's approved v3 editorial design:
+ * monotone Monet gradient + animated 3-layer silk ribbons + floating frosted center icon medallion
+ * + optional top chips, bottom switch, and translucent glass telemetry stat boxes.
  */
 @Composable
 fun HeroCard(
@@ -625,108 +762,172 @@ fun HeroCard(
     val haptic = rememberHaptic()
     val heroTap = rememberSwitchTap(checked ?: false, optimistic = true)
     val colors = MaterialTheme.colorScheme
-    val startTarget = if (active) colors.primaryContainer else colors.surfaceContainerHighest
-    val endTarget = if (active) colors.tertiaryContainer else colors.surfaceContainerHigh
-    val content = if (active) colors.onPrimaryContainer else colors.onSurfaceVariant
-    val start by animateColorAsState(startTarget, label = "hero_start")
+    val serene = SereneTheme.palette
+
+    val start by animateColorAsState(
+        if (active) serene.heroStart else serene.heroOffStart,
+        label = "hero_start"
+    )
     val end by animateColorAsState(
-        remember(startTarget, endTarget, content) { readableGradientEnd(startTarget, endTarget, content) },
+        if (active) serene.heroEnd else serene.heroOffEnd,
         label = "hero_end"
+    )
+    val contentColor = if (active) serene.heroOnContent else colors.onSurfaceVariant
+    val emblemTint = if (active) colors.primary else colors.onSurfaceVariant
+    val emblemScale by animateFloatAsState(
+        targetValue = if (active) 1f else 0.94f,
+        animationSpec = tween(350),
+        label = "hero_emblem_scale"
     )
 
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.extraLarge,
+        shape = RoundedCornerShape(32.dp),
         colors = CardDefaults.cardColors(containerColor = Color.Transparent),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(Brush.linearGradient(listOf(start, end)))
-                .padding(24.dp)
+                .background(Brush.verticalGradient(listOf(start, end)))
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            SilkWaveBackdrop(
+                active = active,
+                accentColor = colors.primary,
+                modifier = Modifier.matchParentSize()
+            )
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(22.dp)
+            ) {
+                if (chips.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        chips.forEach { (chipIcon, label) -> StatusChip(chipIcon, label, contentColor) }
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                }
+
+                // Centered frosted circular focal medallion with soft Monet moonlight glow
                 Box(
                     modifier = Modifier
-                        .size(52.dp)
-                        .clip(MaterialTheme.shapes.large)
-                        .background(content.copy(alpha = 0.12f)),
+                        .fillMaxWidth()
+                        .padding(vertical = 8.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(imageVector = icon, contentDescription = null, tint = content)
-                }
-                Spacer(modifier = Modifier.width(16.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = content
-                    )
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = content.copy(alpha = 0.8f)
-                    )
-                }
-                if (checked != null) {
-                    val heroShown = heroTap.shown(checked)
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Switch(
-                        checked = heroShown,
-                        enabled = switchEnabled,
-                        onCheckedChange = {
-                            haptic(Haptic.CONFIRM)
-                            heroTap.tap(it)
-                            onCheckedChange(it)
-                        },
-                        thumbContent = {
-                            Icon(
-                                imageVector = if (heroShown) Icons.Rounded.Check else Icons.Rounded.Close,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
+                    Box(
+                        modifier = Modifier
+                            .size(88.dp)
+                            .scale(emblemScale),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (active) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(
+                                        Brush.radialGradient(
+                                            0f to colors.primary.copy(alpha = 0.24f),
+                                            0.65f to colors.primary.copy(alpha = 0.06f),
+                                            1f to Color.Transparent
+                                        )
+                                    )
                             )
                         }
-                    )
-                }
-            }
-            if (stats.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(20.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    stats.forEach { stat ->
-                        Surface(
-                            modifier = Modifier.weight(1f),
-                            shape = MaterialTheme.shapes.medium,
-                            color = content.copy(alpha = 0.10f),
-                            contentColor = content
+                        Box(
+                            modifier = Modifier
+                                .size(62.dp)
+                                .clip(CircleShape)
+                                .background(serene.heroEmblemBg),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-                                Text(
-                                    text = stat.value,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = stat.label,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = content.copy(alpha = 0.75f),
-                                    maxLines = 1
-                                )
-                            }
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                tint = emblemTint,
+                                modifier = Modifier.size(28.dp)
+                            )
                         }
                     }
                 }
-            }
-            if (chips.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(16.dp))
+
                 Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    chips.forEach { (chipIcon, label) -> StatusChip(chipIcon, label, content) }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = contentColor
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = contentColor.copy(alpha = 0.74f),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    if (checked != null) {
+                        val heroShown = heroTap.shown(checked)
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Switch(
+                            checked = heroShown,
+                            enabled = switchEnabled,
+                            onCheckedChange = {
+                                haptic(Haptic.CONFIRM)
+                                heroTap.tap(it)
+                                onCheckedChange(it)
+                            },
+                            thumbContent = {
+                                Icon(
+                                    imageVector = if (heroShown) Icons.Rounded.Check else Icons.Rounded.Close,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        )
+                    }
+                }
+
+                if (stats.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        stats.forEach { stat ->
+                            Surface(
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(18.dp),
+                                color = serene.heroPillBg,
+                                contentColor = contentColor
+                            ) {
+                                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                                    Text(
+                                        text = stat.value,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = stat.label,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = contentColor.copy(alpha = 0.70f),
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -737,10 +938,10 @@ fun HeroCard(
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
-        style = MaterialTheme.typography.titleMedium,
+        style = MaterialTheme.typography.titleSmall,
         fontWeight = FontWeight.SemiBold,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = modifier.padding(start = 8.dp, bottom = 12.dp)
+        modifier = modifier.padding(start = 6.dp, bottom = 6.dp)
     )
 }
 
@@ -749,16 +950,14 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
 fun SubSectionLabel(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
-        style = MaterialTheme.typography.labelLarge,
-        fontWeight = FontWeight.Bold,
+        style = MaterialTheme.typography.labelMedium,
+        fontWeight = FontWeight.SemiBold,
         color = MaterialTheme.colorScheme.primary,
         modifier = modifier.padding(start = 4.dp, top = 4.dp)
     )
 }
 
-/**
- * Compact horizontal segmented pill bar for 2–4 short options (replaces tall stacked ChoiceLists).
- */
+/** Compact horizontal segmented pill bar matching ZeroDolby's IEQ selector. */
 @Composable
 fun <T> SegmentedChoiceBar(
     choices: List<Choice<T>>,
@@ -769,12 +968,14 @@ fun <T> SegmentedChoiceBar(
 ) {
     val haptic = rememberHaptic()
     val colors = MaterialTheme.colorScheme
+    val serene = SereneTheme.palette
+
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .alpha(if (enabled) 1f else 0.5f),
         shape = CircleShape,
-        color = colors.surfaceVariant.copy(alpha = 0.65f)
+        color = serene.well
     ) {
         Row(
             modifier = Modifier
@@ -813,8 +1014,8 @@ fun <T> SegmentedChoiceBar(
                     ) {
                         Text(
                             text = choice.title,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                             color = fg,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -826,9 +1027,7 @@ fun <T> SegmentedChoiceBar(
     }
 }
 
-/**
- * Compact summary row that displays the active value pill and opens a [ChoiceBottomSheet] on tap.
- */
+/** Compact summary row that displays the active value pill and opens a [ChoiceBottomSheet] on tap. */
 @Composable
 fun PickerRow(
     title: String,
@@ -842,6 +1041,8 @@ fun PickerRow(
 ) {
     val haptic = rememberHaptic()
     val colors = MaterialTheme.colorScheme
+    val serene = SereneTheme.palette
+
     Surface(
         onClick = {
             haptic(Haptic.CLICK)
@@ -852,9 +1053,8 @@ fun PickerRow(
             .fillMaxWidth()
             .alpha(if (enabled) 1f else 0.5f)
             .squishable(enabled, scaleDown = 0.97f),
-        shape = MaterialTheme.shapes.large,
-        color = if (isCustomized && enabled) colors.primaryContainer.copy(alpha = 0.45f)
-        else colors.surfaceVariant.copy(alpha = 0.6f)
+        shape = RoundedCornerShape(20.dp),
+        color = if (isCustomized && enabled) serene.tonalActive else serene.well
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
@@ -862,19 +1062,19 @@ fun PickerRow(
         ) {
             Box(
                 modifier = Modifier
-                    .size(38.dp)
+                    .size(36.dp)
                     .clip(CircleShape)
                     .background(
                         if (isCustomized && enabled) colors.primary
-                        else colors.secondaryContainer.copy(alpha = 0.7f)
+                        else serene.wellElevated
                     ),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = if (isCustomized && enabled) colors.onPrimary else colors.onSecondaryContainer,
-                    modifier = Modifier.size(20.dp)
+                    tint = if (isCustomized && enabled) colors.onPrimary else colors.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp)
                 )
             }
             Spacer(modifier = Modifier.width(12.dp))
@@ -888,6 +1088,7 @@ fun PickerRow(
                     overflow = TextOverflow.Ellipsis
                 )
                 if (!subtitle.isNullOrEmpty()) {
+                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.bodySmall,
@@ -900,15 +1101,14 @@ fun PickerRow(
             Spacer(modifier = Modifier.width(8.dp))
             Surface(
                 shape = CircleShape,
-                color = if (isCustomized && enabled) colors.primaryContainer
-                else colors.surfaceContainerHighest
+                color = if (isCustomized && enabled) colors.primary.copy(alpha = 0.16f)
+                else serene.wellElevated
             ) {
                 Text(
                     text = valueText,
                     style = MaterialTheme.typography.labelMedium,
-                    fontWeight = if (isCustomized) FontWeight.Bold else FontWeight.Medium,
-                    color = if (isCustomized && enabled) colors.onPrimaryContainer
-                    else colors.onSurfaceVariant,
+                    fontWeight = if (isCustomized) FontWeight.SemiBold else FontWeight.Medium,
+                    color = if (isCustomized && enabled) colors.primary else colors.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
@@ -918,7 +1118,8 @@ fun PickerRow(
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                 contentDescription = null,
-                tint = colors.onSurfaceVariant
+                tint = colors.onSurfaceVariant,
+                modifier = Modifier.size(20.dp)
             )
         }
     }
@@ -939,7 +1140,7 @@ fun <T> ChoiceBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+        containerColor = SereneTheme.palette.card
     ) {
         Column(
             modifier = Modifier
@@ -952,7 +1153,7 @@ fun <T> ChoiceBottomSheet(
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface
             )
             if (!subtitle.isNullOrEmpty()) {
@@ -989,11 +1190,11 @@ fun ConfirmDialog(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                modifier = Modifier.size(32.dp),
+                modifier = Modifier.size(28.dp),
                 tint = MaterialTheme.colorScheme.primary
             )
         },
-        title = { Text(title, fontWeight = FontWeight.Bold) },
+        title = { Text(title, fontWeight = FontWeight.SemiBold) },
         text = {
             Text(
                 message,
@@ -1002,20 +1203,21 @@ fun ConfirmDialog(
             )
         },
         confirmButton = {
-            Button(onClick = onConfirm, shape = MaterialTheme.shapes.medium) { Text(confirmLabel) }
+            Button(onClick = onConfirm, shape = CircleShape) { Text(confirmLabel) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, shape = MaterialTheme.shapes.medium) {
+            TextButton(onClick = onDismiss, shape = CircleShape) {
                 Text(stringResource(android.R.string.cancel))
             }
         },
+        containerColor = SereneTheme.palette.card,
         shape = MaterialTheme.shapes.extraLarge
     )
 }
 
 data class NavItem(val route: String, val icon: ImageVector, val label: String)
 
-/** The pill at the bottom of the main screens, the same toolbar LunarisDolby uses. */
+/** Airy floating frosted capsule dock matching ZeroDolby 1:1. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun FloatingNavToolbar(
@@ -1026,65 +1228,89 @@ fun FloatingNavToolbar(
 ) {
     val haptic = rememberHaptic()
     val colors = MaterialTheme.colorScheme
-    Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        HorizontalFloatingToolbar(
-            expanded = true,
-            colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors(
-                toolbarContainerColor = colors.primaryContainer,
-                toolbarContentColor = colors.onPrimaryContainer
-            ),
-            modifier = Modifier
-                .padding(vertical = FloatingToolbarDefaults.ScreenOffset)
-                .shadow(
-                    elevation = 16.dp,
-                    shape = MaterialTheme.shapes.extraLarge,
-                    ambientColor = Color.Black.copy(alpha = 0.4f),
-                    spotColor = Color.Black.copy(alpha = 0.5f)
-                )
+    val serene = SereneTheme.palette
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(vertical = 12.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            shape = CircleShape,
+            color = serene.dockContainer,
+            border = BorderStroke(1.dp, serene.dockBorder),
+            modifier = Modifier.shadow(
+                elevation = 16.dp,
+                shape = CircleShape,
+                ambientColor = Color.Black.copy(alpha = 0.45f),
+                spotColor = Color.Black.copy(alpha = 0.55f)
+            )
         ) {
-            items.forEach { item ->
-                val selected = item.route == currentRoute
-                ToggleButton(
-                    checked = selected,
-                    onCheckedChange = {
-                        if (!selected) {
-                            haptic(Haptic.CLICK)
-                            onNavigate(item.route)
-                        }
-                    },
-                    colors = ToggleButtonDefaults.toggleButtonColors(
-                        containerColor = colors.primaryContainer,
-                        contentColor = colors.onPrimaryContainer,
-                        checkedContainerColor = colors.primary,
-                        checkedContentColor = colors.onPrimary
-                    ),
-                    shapes = ToggleButtonDefaults.shapes(CircleShape, CircleShape, CircleShape),
-                    modifier = Modifier.height(56.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.animateContentSize(
-                            animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()
-                        )
+            Row(
+                modifier = Modifier.padding(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                items.forEach { item ->
+                    val selected = item.route == currentRoute
+                    val pillBg by animateColorAsState(
+                        if (selected) serene.tonalActive else Color.Transparent,
+                        label = "dock_bg_${item.route}"
+                    )
+                    val pillFg by animateColorAsState(
+                        if (selected) colors.primary else colors.onSurfaceVariant,
+                        label = "dock_fg_${item.route}"
+                    )
+                    Surface(
+                        onClick = {
+                            if (!selected) {
+                                haptic(Haptic.CLICK)
+                                onNavigate(item.route)
+                            }
+                        },
+                        shape = CircleShape,
+                        color = pillBg,
+                        contentColor = pillFg,
+                        modifier = Modifier
+                            .height(46.dp)
+                            .squishable(scaleDown = 0.94f)
                     ) {
-                        Icon(
-                            imageVector = item.icon,
-                            contentDescription = item.label,
-                            modifier = Modifier.size(24.dp)
-                        )
-                        AnimatedVisibility(
-                            visible = selected,
-                            enter = expandHorizontally(expandFrom = Alignment.Start) + fadeIn(),
-                            exit = shrinkHorizontally(shrinkTowards = Alignment.Start) + fadeOut()
+                        Row(
+                            modifier = Modifier
+                                .animateContentSize(
+                                    animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()
+                                )
+                                .padding(horizontal = if (selected) 16.dp else 13.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
                         ) {
-                            Text(
-                                text = item.label,
-                                fontSize = 16.sp,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Clip,
-                                modifier = Modifier.padding(start = ButtonDefaults.IconSpacing)
+                            Icon(
+                                imageVector = item.icon,
+                                contentDescription = item.label,
+                                modifier = Modifier.size(20.dp)
                             )
+                            AnimatedVisibility(
+                                visible = selected,
+                                enter = expandHorizontally(
+                                    animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+                                    expandFrom = Alignment.Start
+                                ) + fadeIn(),
+                                exit = shrinkHorizontally(
+                                    animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+                                    shrinkTowards = Alignment.Start
+                                ) + fadeOut()
+                            ) {
+                                Text(
+                                    text = item.label,
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Clip,
+                                    modifier = Modifier.padding(start = 7.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -1093,7 +1319,7 @@ fun FloatingNavToolbar(
     }
 }
 
-/** A main screen: big title, a list of cards and the floating toolbar over a fade. */
+/** A main screen: serene editorial title, borderless cards, and the floating capsule dock. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun TabScaffold(
@@ -1102,26 +1328,28 @@ fun TabScaffold(
     currentRoute: String,
     onNavigate: (String) -> Unit,
     actions: @Composable () -> Unit = {},
+    subtitle: String? = null,
     content: LazyListScope.() -> Unit
 ) {
     val layoutDirection = LocalLayoutDirection.current
     val cutout = WindowInsets.displayCutout.asPaddingValues()
     val imeVisible = WindowInsets.isImeVisible
+    val serene = SereneTheme.palette
+
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        title,
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                },
-                actions = { actions() },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                actions()
+            }
         },
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        containerColor = serene.canvas,
         contentColor = MaterialTheme.colorScheme.onSurface
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize()) {
@@ -1133,23 +1361,41 @@ fun TabScaffold(
                 contentPadding = PaddingValues(
                     start = 16.dp,
                     end = 16.dp,
-                    top = 8.dp,
-                    bottom = if (imeVisible) 16.dp else 136.dp
+                    top = 2.dp,
+                    bottom = if (imeVisible) 16.dp else 132.dp
                 ),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                content = content
-            )
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                item(key = "__editorial_header__") {
+                    Column(modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)) {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.displaySmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        if (!subtitle.isNullOrEmpty()) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = subtitle,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+                content()
+            }
             if (!imeVisible) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .height(130.dp)
+                        .height(124.dp)
                         .background(
                             Brush.verticalGradient(
                                 listOf(
                                     Color.Transparent,
-                                    MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.95f)
+                                    serene.canvas.copy(alpha = 0.94f)
                                 )
                             )
                         )
@@ -1171,7 +1417,7 @@ fun TabScaffold(
     }
 }
 
-/** A screen opened from a main screen, with a back arrow. */
+/** A sub-screen opened from a main screen, with a calm orb back button. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SubScaffold(
@@ -1181,39 +1427,53 @@ fun SubScaffold(
     header: (@Composable () -> Unit)? = null,
     content: LazyListScope.() -> Unit
 ) {
+    val serene = SereneTheme.palette
+
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        title,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
-                    }
-                },
-                actions = { actions() },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                SereneOrbButton(
+                    icon = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = null,
+                    onClick = onBack
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    actions()
+                }
+            }
         },
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        containerColor = serene.canvas,
         contentColor = MaterialTheme.colorScheme.onSurface
     ) { padding ->
-        Column(modifier = Modifier
-            .fillMaxSize()
-            .padding(padding)
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
         ) {
             header?.invoke()
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
                 content = content
             )
         }

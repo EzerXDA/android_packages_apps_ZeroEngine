@@ -22,7 +22,7 @@ class AudioTuning {
 
     /**
      * Applies one of the named presets. Relative band curves keep net peak boost modest so they
-     * never digitally clip on session 0 alongside LunarisDolby (hardware DAP + SoundLab), and
+     * never digitally clip on session 0 alongside ZeroDolby (hardware DAP + SoundLab), and
      * Flat detaches cleanly instead of holding idle zero-gain effects on the global output.
      */
     fun attachPreset(preset: String): Boolean =

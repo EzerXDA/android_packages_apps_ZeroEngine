@@ -77,6 +77,7 @@ import com.fakhrads.zeroengine.ui.components.TabScaffold
 import com.fakhrads.zeroengine.ui.components.rememberHaptic
 import com.fakhrads.zeroengine.ui.components.squishable
 import com.fakhrads.zeroengine.ui.rememberPrefsVersion
+import com.fakhrads.zeroengine.ui.theme.SereneTheme
 import kotlin.math.roundToInt
 
 private const val HUD_OFF = 0
@@ -145,6 +146,7 @@ fun PanelScreen(open: (String) -> Unit, tabs: TabNav) {
 
     TabScaffold(
         title = stringResource(R.string.overlay_enable_title),
+        subtitle = stringResource(R.string.overlay_enable_summary),
         navItems = tabs.items,
         currentRoute = tabs.current,
         onNavigate = tabs.navigate,
@@ -578,9 +580,9 @@ private fun ThemeSwatchGrid(
                     val swatch = remember(context, themeId) {
                         Color(OverlayPalette.swatchColor(context, themeId))
                     }
+                    val serene = SereneTheme.palette
                     val bg by animateColorAsState(
-                        if (isSelected) colors.primaryContainer
-                        else colors.surfaceVariant.copy(alpha = 0.6f),
+                        if (isSelected) serene.tonalActive else serene.well,
                         label = "theme_swatch_bg"
                     )
                     Surface(
@@ -594,9 +596,8 @@ private fun ThemeSwatchGrid(
                         modifier = Modifier
                             .weight(1f)
                             .squishable(enabled, scaleDown = 0.95f),
-                        shape = MaterialTheme.shapes.large,
-                        color = bg,
-                        border = if (isSelected) BorderStroke(1.5.dp, colors.primary) else null
+                        shape = RoundedCornerShape(18.dp),
+                        color = bg
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
@@ -662,9 +663,9 @@ private fun ShapeChoiceRow(
     ) {
         shapes.forEach { (id, labelRes, previewRadius) ->
             val isSelected = id == selected
+            val serene = SereneTheme.palette
             val bg by animateColorAsState(
-                if (isSelected) colors.primaryContainer
-                else colors.surfaceVariant.copy(alpha = 0.6f),
+                if (isSelected) serene.tonalActive else serene.well,
                 label = "shape_bg"
             )
             val strokeColor = if (isSelected) colors.primary else colors.onSurfaceVariant.copy(alpha = 0.55f)
@@ -679,9 +680,8 @@ private fun ShapeChoiceRow(
                 modifier = Modifier
                     .weight(1f)
                     .squishable(enabled, scaleDown = 0.95f),
-                shape = MaterialTheme.shapes.large,
-                color = bg,
-                border = if (isSelected) BorderStroke(1.5.dp, colors.primary) else null
+                shape = RoundedCornerShape(18.dp),
+                color = bg
             ) {
                 Column(
                     modifier = Modifier.padding(vertical = 12.dp, horizontal = 8.dp),

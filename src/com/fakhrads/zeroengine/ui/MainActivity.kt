@@ -10,6 +10,7 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.TouchApp
@@ -29,6 +30,7 @@ import com.fakhrads.zeroengine.R
 import com.fakhrads.zeroengine.engine.EngineService
 import com.fakhrads.zeroengine.touch.Backend
 import com.fakhrads.zeroengine.touch.Touch
+import com.fakhrads.zeroengine.ui.theme.SereneTheme
 import com.fakhrads.zeroengine.ui.theme.ZeroTheme
 
 class MainActivity : ComponentActivity() {
@@ -38,6 +40,7 @@ class MainActivity : ComponentActivity() {
     private var touchError by mutableStateOf<TouchError?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         Touch.attach(this)
         EngineService.start(this)
@@ -45,7 +48,7 @@ class MainActivity : ComponentActivity() {
             ZeroTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.surface
+                    color = SereneTheme.palette.canvas
                 ) {
                     ZeroNavHost(
                         onTouchTest = { startActivity(Intent(this, TouchTestActivity::class.java)) },

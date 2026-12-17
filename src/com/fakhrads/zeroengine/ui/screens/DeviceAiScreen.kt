@@ -8,8 +8,13 @@ package com.fakhrads.zeroengine.ui.screens
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Brush
+import com.fakhrads.zeroengine.ui.components.SereneOrbButton
+import com.fakhrads.zeroengine.ui.components.SilkWaveBackdrop
+import com.fakhrads.zeroengine.ui.theme.SereneTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -156,15 +161,16 @@ fun DeviceAiScreen(tabs: TabNav, open: (String) -> Unit) {
         currentRoute = tabs.current,
         onNavigate = tabs.navigate,
         actions = {
-            IconButton(
+            SereneOrbButton(
+                icon = Icons.Default.Refresh,
+                contentDescription = stringResource(R.string.device_ai_refresh),
                 onClick = {
-                    haptic(Haptic.CLICK)
-                    scanTrigger++
-                },
-                enabled = !scanning,
-            ) {
-                Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.device_ai_refresh))
-            }
+                    if (!scanning) {
+                        haptic(Haptic.CLICK)
+                        scanTrigger++
+                    }
+                }
+            )
         },
     ) {
         item {
@@ -349,9 +355,9 @@ private fun DeviceAiChatCard(
                                 bottomEnd = if (msg.fromUser) 4.dp else 18.dp,
                             ),
                             color = if (msg.fromUser) {
-                                MaterialTheme.colorScheme.primaryContainer
+                                SereneTheme.palette.tonalActive
                             } else {
-                                MaterialTheme.colorScheme.surfaceContainerHighest
+                                SereneTheme.palette.well
                             },
                         ) {
                             Column(
@@ -464,17 +470,16 @@ fun DeviceAiHomeCard(open: (String) -> Unit) {
             onClick = { setEnabled(true) },
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+            color = SereneTheme.palette.card,
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                    shape = CircleShape,
+                    color = SereneTheme.palette.tonalActive,
                 ) {
                     Icon(
                         imageVector = Icons.Default.AutoAwesome,
@@ -571,68 +576,56 @@ private fun DeviceHealthHeroCard(
     toggleChecked: Boolean? = null,
     onToggle: ((Boolean) -> Unit)? = null,
 ) {
+    val serene = SereneTheme.palette
+    val colors = MaterialTheme.colorScheme
     val status = diagnosis?.status ?: DeviceStatus.OPTIMAL
-    val (container, content, accent, icon, titleRes) =
+    val (accent, icon, titleRes) =
         when (status) {
             DeviceStatus.HOT ->
-                StatusStyle(
-                    container = MaterialTheme.colorScheme.errorContainer,
-                    content = MaterialTheme.colorScheme.onErrorContainer,
-                    accent = MaterialTheme.colorScheme.error,
-                    icon = Icons.Default.Whatshot,
-                    titleRes = R.string.device_ai_status_hot,
-                )
+                Triple(colors.error, Icons.Default.Whatshot, R.string.device_ai_status_hot)
             DeviceStatus.LAGGY ->
-                StatusStyle(
-                    container = MaterialTheme.colorScheme.tertiaryContainer,
-                    content = MaterialTheme.colorScheme.onTertiaryContainer,
-                    accent = MaterialTheme.colorScheme.tertiary,
-                    icon = Icons.Default.Warning,
-                    titleRes = R.string.device_ai_status_laggy,
-                )
+                Triple(colors.primary, Icons.Default.Warning, R.string.device_ai_status_laggy)
             DeviceStatus.WARM ->
-                StatusStyle(
-                    container = MaterialTheme.colorScheme.secondaryContainer,
-                    content = MaterialTheme.colorScheme.onSecondaryContainer,
-                    accent = MaterialTheme.colorScheme.secondary,
-                    icon = Icons.Default.Thermostat,
-                    titleRes = R.string.device_ai_status_warm,
-                )
+                Triple(colors.primary, Icons.Default.Thermostat, R.string.device_ai_status_warm)
             DeviceStatus.OPTIMAL ->
-                StatusStyle(
-                    container = MaterialTheme.colorScheme.primaryContainer,
-                    content = MaterialTheme.colorScheme.onPrimaryContainer,
-                    accent = MaterialTheme.colorScheme.primary,
-                    icon = Icons.Default.CheckCircle,
-                    titleRes = R.string.device_ai_status_optimal,
-                )
+                Triple(colors.primary, Icons.Default.CheckCircle, R.string.device_ai_status_optimal)
         }
+    val content = serene.heroOnContent
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(28.dp),
-        color = container,
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.35f)),
+        shape = RoundedCornerShape(32.dp),
+        color = Color.Transparent,
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Brush.verticalGradient(listOf(serene.heroStart, serene.heroEnd)))
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            SilkWaveBackdrop(
+                active = true,
+                accentColor = accent,
+                modifier = Modifier.matchParentSize()
+            )
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(22.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = accent.copy(alpha = 0.16f),
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Icon(
-                        imageVector = if (scanning) Icons.Default.AutoAwesome else icon,
-                        contentDescription = null,
-                        tint = content,
-                        modifier = Modifier.padding(10.dp).size(24.dp),
-                    )
-                }
+                    Surface(
+                        shape = CircleShape,
+                        color = serene.heroEmblemBg,
+                    ) {
+                        Icon(
+                            imageVector = if (scanning) Icons.Default.AutoAwesome else icon,
+                            contentDescription = null,
+                            tint = accent,
+                            modifier = Modifier.padding(12.dp).size(24.dp),
+                        )
+                    }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = if (scanning) stringResource(R.string.device_ai_scanning) else stringResource(titleRes),
@@ -726,16 +719,9 @@ private fun DeviceHealthHeroCard(
                 }
             }
         }
+        }
     }
 }
-
-private data class StatusStyle(
-    val container: Color,
-    val content: Color,
-    val accent: Color,
-    val icon: ImageVector,
-    val titleRes: Int,
-)
 
 private fun quickActionFor(issue: DeviceIssue): Triple<String, Int, ImageVector>? =
     when (issue) {
@@ -816,7 +802,7 @@ private fun MetricTile(
 ) {
     val bg =
         if (warn) MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f)
-        else MaterialTheme.colorScheme.surfaceContainerHigh
+        else SereneTheme.palette.well
     val valueColor =
         if (warn) MaterialTheme.colorScheme.error
         else MaterialTheme.colorScheme.onSurface

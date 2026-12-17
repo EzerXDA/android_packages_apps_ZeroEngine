@@ -73,7 +73,9 @@ import com.fakhrads.zeroengine.touch.Backend
 import com.fakhrads.zeroengine.touch.Touch
 import com.fakhrads.zeroengine.ui.KPROFILES_MODES
 import com.fakhrads.zeroengine.ui.appLabel
+import com.fakhrads.zeroengine.ui.theme.SereneTheme
 import com.fakhrads.zeroengine.ui.components.Choice
+import com.fakhrads.zeroengine.ui.theme.SereneTheme
 import com.fakhrads.zeroengine.ui.components.ChoiceBottomSheet
 import com.fakhrads.zeroengine.ui.components.ConfirmDialog
 import com.fakhrads.zeroengine.ui.components.FooterText
@@ -623,9 +625,9 @@ private fun ProfileGrid(
             ) {
                 pair.forEach { item ->
                     val isSelected = item == selected
+                    val serene = SereneTheme.palette
                     val bg by animateColorAsState(
-                        if (isSelected) colors.primaryContainer
-                        else colors.surfaceVariant.copy(alpha = 0.6f),
+                        if (isSelected) serene.tonalActive else serene.well,
                         label = "profile_bg"
                     )
                     Surface(
@@ -639,9 +641,8 @@ private fun ProfileGrid(
                         modifier = Modifier
                             .weight(1f)
                             .squishable(enabled, scaleDown = 0.95f),
-                        shape = MaterialTheme.shapes.large,
-                        color = bg,
-                        border = if (isSelected) BorderStroke(1.5.dp, colors.primary) else null
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(22.dp),
+                        color = bg
                     ) {
                         Column(
                             modifier = Modifier.padding(14.dp),

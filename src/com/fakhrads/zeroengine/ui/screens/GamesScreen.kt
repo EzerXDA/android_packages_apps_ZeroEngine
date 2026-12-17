@@ -54,6 +54,7 @@ import com.fakhrads.zeroengine.ui.components.Haptic
 import com.fakhrads.zeroengine.ui.components.HeroCard
 import com.fakhrads.zeroengine.ui.components.NavRow
 import com.fakhrads.zeroengine.ui.components.SectionTitle
+import com.fakhrads.zeroengine.ui.components.SereneOrbButton
 import com.fakhrads.zeroengine.ui.components.SettingSwitch
 import com.fakhrads.zeroengine.ui.components.SettingsCard
 import com.fakhrads.zeroengine.ui.components.SubScaffold
@@ -89,13 +90,16 @@ fun GamesScreen(tabs: TabNav, open: (String) -> Unit) {
 
     TabScaffold(
         title = stringResource(R.string.games_category_title),
+        subtitle = stringResource(R.string.games_hero_subtitle),
         navItems = tabs.items,
         currentRoute = tabs.current,
         onNavigate = tabs.navigate,
         actions = {
-            IconButton(onClick = { open(Routes.ADD_GAME) }) {
-                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.add_game_title))
-            }
+            SereneOrbButton(
+                icon = Icons.Default.Add,
+                contentDescription = stringResource(R.string.add_game_title),
+                onClick = { open(Routes.ADD_GAME) }
+            )
         }
     ) {
         item {
