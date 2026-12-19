@@ -99,6 +99,11 @@ impl IZeroEngineDaemon for Daemon {
 
 fn main() {
     logger::init(logger::Config::default().with_tag_on_device("zeroengined").with_max_level(LevelFilter::Info));
+    // A panic otherwise only reaches stderr, which init sends to /dev/null
+    std::panic::set_hook(Box::new(|info| {
+        let thread = std::thread::current();
+        log::error!("thread '{}' {info}", thread.name().unwrap_or("<unnamed>"));
+    }));
     let engine = Engine::start(Sys::default(), Path::new(DATA_DIR));
     let daemon = Daemon { engine, client: Mutex::new(None) };
     let binder = BnZeroEngineDaemon::new_binder(daemon, BinderFeatures::default());
