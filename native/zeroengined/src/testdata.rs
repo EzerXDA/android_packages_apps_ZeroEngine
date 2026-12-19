@@ -1,4 +1,11 @@
-{
+// SPDX-FileCopyrightText: 2026 Fakhri Adi Saputra
+// SPDX-License-Identifier: Apache-2.0
+
+//! onyx's device.json (device_onyx configs/zeroengine/device.json), the config tests parse. A Rust
+//! string, because Soong only lets rustc read .rs, .h, .xml and .md files of the module.
+
+/// The onyx device config
+pub const ONYX_DEVICE_JSON: &str = r#"{
   "version": 1,
   "device": "onyx",
   "thermal": {
@@ -57,3 +64,4 @@
     "report_rate_node": "/proc/xm_htc_report_rate"
   }
 }
+"#;

@@ -228,7 +228,7 @@ fn string(o: &Map<String, Value>, key: &str) -> Option<String> {
 mod tests {
     use super::*;
 
-    const ONYX: &str = include_str!("../testdata/onyx-device.json");
+    const ONYX: &str = crate::testdata::ONYX_DEVICE_JSON;
 
     #[test]
     fn parses_the_onyx_file() {

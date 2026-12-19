@@ -57,7 +57,6 @@ rust_test_host {
     name: "zeroengined_core_test",
     crate_name: "zeroengined_core",
     srcs: ["src/lib.rs"],
-    compile_data: ["testdata/onyx-device.json"],
     rustlibs: [
         "liblog_rust",
         "libserde_json",
