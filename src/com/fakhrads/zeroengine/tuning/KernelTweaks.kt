@@ -12,6 +12,7 @@ import android.provider.Settings
 import android.util.Log
 import com.fakhrads.zeroengine.device.DeviceConfig
 import com.fakhrads.zeroengine.engine.EnginePrefs
+import com.fakhrads.zeroengine.engine.NativeEngine
 import com.fakhrads.zeroengine.thermal.ThermalScenario
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
@@ -516,7 +517,7 @@ object KernelTweaks {
     private fun read(path: String): String? = runCatching { File(path).readText() }.getOrNull()
 
     private fun writeFile(path: String, value: String): Boolean =
-        runCatching { File(path).writeText(value) }
+        runCatching { NativeEngine.writeNode(path, value) }
             .onFailure { e -> Log.e(TAG, "Cannot write \"$value\" to $path", e) }
             .isSuccess
 }

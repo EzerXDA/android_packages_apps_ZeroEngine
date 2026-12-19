@@ -13,6 +13,7 @@ import android.util.Log
 import com.fakhrads.zeroengine.device.DeviceConfig
 import com.fakhrads.zeroengine.device.FeatureName
 import com.fakhrads.zeroengine.device.ScenarioName
+import com.fakhrads.zeroengine.engine.NativeEngine
 import java.io.File
 
 /**
@@ -140,6 +141,13 @@ object ThermalScenario {
         cameraPackages = null
     }
 
+    /** The node and the device's normal scenario, what a stopped engine leaves; null without one. */
+    fun fallbackEntry(): Pair<String, String>? {
+        if (!isAvailable()) return null
+        val node = config?.node ?: return null
+        return resolve(NORMAL)?.let { node to it.toString() }
+    }
+
     /**
      * Writes [scenario] unless the node already holds it. The node is read back rather than
      * trusting the last value this object wrote: mi_thermald and the thermal break daemon also
@@ -155,7 +163,7 @@ object ThermalScenario {
             return
         }
         try {
-            File(node).writeText(value.toString())
+            NativeEngine.writeNode(node, value.toString())
             written = value
             Log.i(TAG, "sconfig $value" + if (value != deviceValue(scenario)) " (for $scenario)" else "")
         } catch (e: Exception) {

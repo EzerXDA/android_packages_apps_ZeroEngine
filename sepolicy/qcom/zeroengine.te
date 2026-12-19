@@ -13,3 +13,12 @@ allow system_app vendor_sysfs_kgsl_gpuclk:file r_file_perms;
 allow system_app vendor_sysfs_kgsl:file w_file_perms;
 r_dir_file(system_app, vendor_sysfs_sd)
 allow system_app vendor_sysfs_sd:file w_file_perms;
+
+# zeroengined writes the same Qualcomm nodes for ZeroEngine (native/zeroengined): the touch driver's
+# game nodes, the GPU caps of the game skin loop and Expert mode, and the UFS queue knobs
+allow zeroengined vendor_sysfs_touch:file rw_file_perms;
+r_dir_file(zeroengined, vendor_sysfs_kgsl)
+allow zeroengined vendor_sysfs_kgsl:file w_file_perms;
+allow zeroengined vendor_sysfs_kgsl_gpuclk:file r_file_perms;
+r_dir_file(zeroengined, vendor_sysfs_sd)
+allow zeroengined vendor_sysfs_sd:file w_file_perms;

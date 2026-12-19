@@ -8,6 +8,7 @@ package com.fakhrads.zeroengine.kprofiles
 import android.util.Log
 import com.fakhrads.zeroengine.device.DeviceConfig
 import com.fakhrads.zeroengine.device.FeatureName
+import com.fakhrads.zeroengine.engine.NativeEngine
 import com.fakhrads.zeroengine.thermal.ThermalScenario
 import java.io.File
 
@@ -82,7 +83,7 @@ object KProfiles {
                 val target = if (enabled) "1" else "0"
                 val current = runCatching { file.readText().trim() }.getOrNull()
                 if (current == target) return true
-                file.writeText(target)
+                NativeEngine.writeNode(NODE_FRAME_BOOST, target)
                 Log.i(TAG, "Set KProfiles frame_boost to $target")
                 true
             } else {
@@ -93,6 +94,9 @@ object KProfiles {
             false
         }
     }
+
+    /** The mode node and [mode], what a stopped engine leaves; null when KProfiles is off. */
+    fun fallbackEntry(mode: String): Pair<String, String>? = if (isAvailable()) NODE_KP_MODE to mode else null
 
     fun getMode(): String {
         return try {
@@ -121,7 +125,7 @@ object KProfiles {
             if (file.exists() && file.canWrite()) {
                 val current = runCatching { file.readText().trim() }.getOrNull()
                 if (current == mode) return true
-                file.writeText(mode)
+                NativeEngine.writeNode(NODE_KP_MODE, mode)
                 Log.i(TAG, "Set KProfiles mode to $mode")
                 true
             } else {

@@ -12,6 +12,7 @@ import android.os.RemoteException
 import android.os.ServiceManager
 import android.util.Log
 import com.fakhrads.zeroengine.device.DeviceConfig
+import com.fakhrads.zeroengine.engine.NativeEngine
 import java.io.File
 
 enum class Backend {
@@ -226,7 +227,7 @@ object SysfsBackend : TouchBackend {
             .getOrNull()
 
     private fun write(path: String, value: String) {
-        runCatching { File(path).writeText(value) }
+        runCatching { NativeEngine.writeNode(path, value) }
             .onFailure { e -> Log.e(TAG, "Cannot write \"$value\" to $path", e) }
     }
 }

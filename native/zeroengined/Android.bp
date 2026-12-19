@@ -1,0 +1,68 @@
+//
+// SPDX-FileCopyrightText: 2026 Fakhri Adi Saputra
+// SPDX-License-Identifier: Apache-2.0
+//
+
+// zeroengined: ZeroEngine's kernel writes and its game skin loop, in a process of their own (see
+// src/lib.rs). ZeroEngine uses it when it is there and does the work itself when it is not.
+
+aidl_interface {
+    name: "com.fakhrads.zeroengine.daemon",
+    unstable: true,
+    local_include_dir: "aidl",
+    srcs: ["aidl/com/fakhrads/zeroengine/daemon/IZeroEngineDaemon.aidl"],
+    backend: {
+        java: {
+            platform_apis: true,
+        },
+        rust: {
+            enabled: true,
+        },
+        cpp: {
+            enabled: false,
+        },
+        ndk: {
+            enabled: false,
+        },
+    },
+}
+
+rust_library {
+    name: "libzeroengined_core",
+    crate_name: "zeroengined_core",
+    srcs: ["src/lib.rs"],
+    host_supported: true,
+    rustlibs: [
+        "liblog_rust",
+        "libserde_json",
+    ],
+}
+
+rust_binary {
+    name: "zeroengined",
+    srcs: ["src/main.rs"],
+    system_ext_specific: true,
+    init_rc: ["zeroengined.rc"],
+    prefer_rlib: true,
+    rustlibs: [
+        "com.fakhrads.zeroengine.daemon-rust",
+        "libbinder_rs",
+        "liblog_rust",
+        "liblogger",
+        "libzeroengined_core",
+    ],
+}
+
+rust_test_host {
+    name: "zeroengined_core_test",
+    crate_name: "zeroengined_core",
+    srcs: ["src/lib.rs"],
+    compile_data: ["testdata/onyx-device.json"],
+    rustlibs: [
+        "liblog_rust",
+        "libserde_json",
+    ],
+    test_options: {
+        unit_test: true,
+    },
+}

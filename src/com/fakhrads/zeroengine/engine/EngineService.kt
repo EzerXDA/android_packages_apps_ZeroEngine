@@ -360,6 +360,8 @@ class EngineService : Service() {
         displays.registerDisplayListener(displayListener, handler)
         // A little later than the death itself, so the HAL is back up when it is asked again
         Touch.onHalDied = { handler.postDelayed(::onTouchHalDied, TOUCH_HAL_RESTART_MS) }
+        // A daemon that dies in a game hands the game back to this process's own loop
+        NativeEngine.onDaemonDied = { handler.post { skinLoop.daemonDied() } }
 
         handler.post {
             updateHighRateEverywhere()
@@ -395,6 +397,7 @@ class EngineService : Service() {
         EnginePrefs.store(this).unregisterOnSharedPreferenceChangeListener(prefsListener)
         displays.unregisterDisplayListener(displayListener)
         Touch.onHalDied = null
+        NativeEngine.onDaemonDied = null
         // On the engine thread, so it cannot race an update that is still running
         handler.post {
             leaveGame()
@@ -464,6 +467,11 @@ class EngineService : Service() {
         )
         ThermalScenario.apply(effective.scenario)
         KProfiles.setMode(effective.kprofiles)
+        // If this process dies, zeroengined writes what onDestroy would have: the normal scenario
+        // and the CPU profile the user set
+        NativeEngine.setDeathFallback(
+            listOfNotNull(ThermalScenario.fallbackEntry(), KProfiles.fallbackEntry(prefs.kprofilesMode)).toMap()
+        )
         if (KProfiles.isFrameBoostAvailable()) {
             KProfiles.setFrameBoostEnabled(prefs.frameBoostEnabled)
         }

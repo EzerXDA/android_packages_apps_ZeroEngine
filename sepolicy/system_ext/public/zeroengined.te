@@ -1,0 +1,4 @@
+# zeroengined (packages/apps/ZeroEngine/native/zeroengined): ZeroEngine's kernel writes and its game
+# skin loop, in a process of their own. Public so that vendor policy can grant it the vendor nodes
+# (kgsl, storage, touch, a device's thermal scenario and KProfiles), as it does for system_app.
+type zeroengined, domain;

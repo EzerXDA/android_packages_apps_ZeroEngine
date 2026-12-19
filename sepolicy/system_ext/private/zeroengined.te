@@ -1,0 +1,34 @@
+typeattribute zeroengined coredomain;
+
+type zeroengined_exec, system_file_type, exec_type, file_type;
+init_daemon_domain(zeroengined)
+
+type zeroengined_service, service_manager_type;
+type zeroengine_data_file, file_type, data_file_type, core_data_file_type;
+
+# Its binder service, which only ZeroEngine (system_app) uses; ZeroEngine hands over its own binder
+# so the daemon learns at once when it dies
+binder_use(zeroengined)
+add_service(zeroengined, zeroengined_service)
+allow system_app zeroengined_service:service_manager find;
+binder_call(system_app, zeroengined)
+
+# The skin loop's saved limits and the per game telemetry (/data/misc/zeroengine)
+allow zeroengined zeroengine_data_file:dir create_dir_perms;
+allow zeroengined zeroengine_data_file:file create_file_perms;
+
+# device.json, in /product/etc or /system_ext/etc
+r_dir_file(zeroengined, system_file)
+
+# The skin temperature: thermal zones
+r_dir_file(zeroengined, sysfs_thermal)
+
+# The game caps and Expert mode's CPU knobs (the device's init hands them to the system user)
+allow zeroengined sysfs_devices_system_cpu:dir r_dir_perms;
+allow zeroengined sysfs_devices_system_cpu:file rw_file_perms;
+allow zeroengined sysfs_devices_system_cpu:lnk_file r_file_perms;
+
+# Paths through /sys/class and /sys/block are links in sysfs; only the directories and links are
+# read there, never a file with the generic sysfs label (coredomain may not)
+allow zeroengined sysfs:dir r_dir_perms;
+allow zeroengined sysfs:lnk_file r_file_perms;

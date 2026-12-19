@@ -68,6 +68,8 @@ android_app {
         "kotlinx-coroutines-android",
         "kotlinx-coroutines-core",
         "ZeroEngine-litertlm",
+        // zeroengined's interface (native/zeroengined)
+        "com.fakhrads.zeroengine.daemon-java",
         // platform/zeroone
         "org.lineageos.platform.internal",
     ],

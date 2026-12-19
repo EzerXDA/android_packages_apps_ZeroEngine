@@ -10,6 +10,7 @@ import android.os.Handler
 import android.os.SystemClock
 import android.util.Log
 import com.fakhrads.zeroengine.device.DeviceConfig
+import com.fakhrads.zeroengine.engine.NativeEngine
 import java.io.File
 import kotlin.math.pow
 
@@ -39,6 +40,11 @@ import kotlin.math.pow
  * kept, also on disk so that a ZeroEngine that dies in a game has it put back by [repair], and is
  * written back when the game ends; a value someone else writes meanwhile becomes the one to put
  * back. Engine thread only.
+ *
+ * With zeroengined running ([NativeEngine]) the daemon holds the game instead, with the same
+ * controller ported line for line: a crash in ZeroEngine then puts the caps back at once instead
+ * of at its next start. This loop runs only when the daemon is missing or turns the game down, and
+ * takes over for the rest of a game whose daemon died.
  */
 class GameSkinLoop(context: Context, private val handler: Handler) {
 
@@ -51,6 +57,8 @@ class GameSkinLoop(context: Context, private val handler: Handler) {
     private val gpu: Gpu? by lazy(::findGpu)
 
     private var pkg: String? = null
+    /** zeroengined holds [pkg], not this loop. */
+    private var byDaemon = false
     private var controller = SkinController()
     private var lastTick = 0L
     private var loggedOutput = -1.0
@@ -69,9 +77,33 @@ class GameSkinLoop(context: Context, private val handler: Handler) {
         handler.removeCallbacks(poll)
         pkg = game
         if (game == null) {
+            if (byDaemon) NativeEngine.stopSkinLoop()
+            byDaemon = false
             restore()
             return
         }
+        if (NativeEngine.startSkinLoop(game)) {
+            // What this loop held for an earlier game goes back before the daemon takes the nodes
+            restore()
+            byDaemon = true
+            Log.i(TAG, "zeroengined holds $game")
+            return
+        }
+        if (byDaemon) NativeEngine.stopSkinLoop()
+        byDaemon = false
+        startLocal()
+    }
+
+    /** zeroengined died: this loop holds the game for the rest of it. Engine thread only. */
+    fun daemonDied() {
+        if (!byDaemon) return
+        byDaemon = false
+        if (pkg == null) return
+        Log.w(TAG, "zeroengined died in a game, holding it here")
+        startLocal()
+    }
+
+    private fun startLocal() {
         controller = SkinController()
         lastTick = 0L
         loggedOutput = -1.0
