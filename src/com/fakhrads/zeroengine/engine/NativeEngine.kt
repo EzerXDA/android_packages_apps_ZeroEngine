@@ -20,9 +20,9 @@ import java.io.File
  * puts the game's caps back at once and writes the death fallback, what [EngineService.onDestroy]
  * would have put back.
  *
- * Everything here is optional. A build without the daemon (ZEROONE_RUST_NATIVE := false, another
- * device), a daemon that is restarting, or a daemon that refuses a write leaves the write to
- * ZeroEngine itself, exactly as before the daemon existed.
+ * Everything here is optional. A build without the daemon (another device), a daemon that is
+ * restarting, or a daemon that refuses a write leaves the write to ZeroEngine itself, exactly as
+ * before the daemon existed.
  */
 object NativeEngine {
     private const val TAG = "ZeroEngineNative"

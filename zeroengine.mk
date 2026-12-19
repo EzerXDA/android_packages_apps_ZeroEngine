@@ -6,9 +6,7 @@
 PRODUCT_PACKAGES += \
     ZeroEngine
 
-# zeroengined: ZeroEngine's kernel writes and game skin loop in a process of their own. A build with
-# ZEROONE_RUST_NATIVE := false leaves it out, and ZeroEngine does the work in its own process.
-ifneq ($(ZEROONE_RUST_NATIVE),false)
+# zeroengined: ZeroEngine's kernel writes and game skin loop in a process of their own. ZeroEngine
+# only does them in its own process while zeroengined is down.
 PRODUCT_PACKAGES += \
     zeroengined
-endif
