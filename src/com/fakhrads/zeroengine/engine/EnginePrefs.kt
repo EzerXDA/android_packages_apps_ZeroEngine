@@ -337,11 +337,37 @@ class EnginePrefs(context: Context) {
     fun setResolutionScale(pkg: String, scale: Float) =
         prefs.edit().putFloat(scaleKey(pkg), scale).apply()
 
-    /** The audio preset [pkg] wants: off, bass, vocal or flat. */
+    /** The audio preset [pkg] wants: off, bass, vocal, footsteps or flat. */
     fun audioPreset(pkg: String): String = prefs.getString(presetKey(pkg), AUDIO_OFF) ?: AUDIO_OFF
 
     fun setAudioPreset(pkg: String, preset: String) =
         prefs.edit().putString(presetKey(pkg), preset).apply()
+
+    /** In-game visual filter for [pkg]: 0=off, 1=shadow boost, 2=esports vivid, 3=night grind. */
+    fun visualFilter(pkg: String): Int =
+        prefs.getInt("vfilter_$pkg", 0).coerceIn(0, 3)
+
+    fun setVisualFilter(pkg: String, mode: Int) =
+        prefs.edit().putInt("vfilter_$pkg", mode.coerceIn(0, 3)).apply()
+
+    /** Tactical crosshair style for [pkg]: -1=off, 0=dot, 1=cross, 2=ring+dot, 3=chevron. */
+    fun crosshairStyle(pkg: String): Int =
+        prefs.getInt("xhair_style_$pkg", -1).coerceIn(-1, 3)
+
+    fun setCrosshairStyle(pkg: String, style: Int) =
+        prefs.edit().putInt("xhair_style_$pkg", style.coerceIn(-1, 3)).apply()
+
+    fun crosshairColor(pkg: String): Int =
+        prefs.getInt("xhair_color_$pkg", 0).coerceIn(0, 4)
+
+    fun setCrosshairColor(pkg: String, idx: Int) =
+        prefs.edit().putInt("xhair_color_$pkg", idx.coerceIn(0, 4)).apply()
+
+    fun crosshairSize(pkg: String): Int =
+        prefs.getInt("xhair_size_$pkg", 1).coerceIn(0, 2)
+
+    fun setCrosshairSize(pkg: String, size: Int) =
+        prefs.edit().putInt("xhair_size_$pkg", size.coerceIn(0, 2)).apply()
 
     /** Whether charging is bypassed while a game is in front. */
     var autoBypassCharging: Boolean
@@ -609,10 +635,11 @@ class EnginePrefs(context: Context) {
         const val AUDIO_OFF = "off"
         const val AUDIO_BASS = "bass"
         const val AUDIO_VOCAL = "vocal"
+        const val AUDIO_FOOTSTEPS = "footsteps"
         const val AUDIO_FLAT = "flat"
 
         /** Every audio preset, in the order the picker shows them. */
-        val AUDIO_PRESETS = listOf(AUDIO_OFF, AUDIO_BASS, AUDIO_VOCAL, AUDIO_FLAT)
+        val AUDIO_PRESETS = listOf(AUDIO_OFF, AUDIO_BASS, AUDIO_VOCAL, AUDIO_FOOTSTEPS, AUDIO_FLAT)
 
         fun store(context: Context): SharedPreferences =
             context

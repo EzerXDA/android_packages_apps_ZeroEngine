@@ -6,6 +6,7 @@
 package com.fakhrads.zeroengine.session
 
 import android.app.Activity
+import android.content.Intent
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
@@ -14,10 +15,13 @@ import android.os.Handler
 import android.os.Looper
 import android.text.format.DateFormat
 import android.util.TypedValue
+import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
+import androidx.core.content.FileProvider
 import com.fakhrads.zeroengine.R
 import com.fakhrads.zeroengine.advisor.Advisor
 import com.fakhrads.zeroengine.advisor.AdvisorWords
@@ -148,6 +152,28 @@ class SessionReportActivity : Activity() {
             )
         }
 
+        // Share Benchmark Scorecard PNG button
+        val shareBtn = TextView(this).apply {
+            text = getString(R.string.overlay_report_share_card)
+            setTextColor(0xFF0B1016.toInt())
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            gravity = Gravity.CENTER
+            setPadding(dp(14), dp(9), dp(14), dp(9))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(0xFF5AC8C0.toInt())
+                cornerRadius = dp(999).toFloat()
+            }
+            setOnClickListener {
+                shareScorecard(session, curve)
+            }
+        }
+        body.addView(
+            shareBtn,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = dp(12)
+            },
+        )
+
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background =
@@ -199,6 +225,27 @@ class SessionReportActivity : Activity() {
             skinC = session.maxSkinTemp,
             fps = session.average.toInt().takeIf { it > 0 },
         )
+
+    private fun shareScorecard(session: SessionStore.Summary, curve: FloatArray) {
+        val label = appLabel(session.packageName)
+        val file = ScorecardRenderer.renderToFile(this, label, session, curve)
+        if (file == null) {
+            Toast.makeText(this, R.string.overlay_report_share_failed, Toast.LENGTH_SHORT).show()
+            return
+        }
+        runCatching {
+            val uri = FileProvider.getUriForFile(this, "com.fakhrads.zeroengine.files", file)
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "image/png"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(Intent.EXTRA_SUBJECT, "$label · ZeroEngine Benchmark")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(Intent.createChooser(intent, getString(R.string.overlay_report_share_card)))
+        }.onFailure {
+            Toast.makeText(this, R.string.overlay_report_share_failed, Toast.LENGTH_SHORT).show()
+        }
+    }
 
     private fun appLabel(pkg: String): String =
         runCatching {

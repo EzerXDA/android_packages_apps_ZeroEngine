@@ -741,4 +741,25 @@
     <string name="expert_master_off_subtitle">Nyalakan sakelar untuk membuka pengaturan manual termal, KProfiles, dan kernel</string>
     <string name="expert_profiles_title">Termal &amp; penjadwal</string>
     <string name="device_protection_network_title">Proteksi &amp; jaringan</string>
+    <string name="audio_footsteps">Langkah</string>
+    <string name="overlay_visual_filter">Filter visual</string>
+    <string name="overlay_vfilter_off">Mati</string>
+    <string name="overlay_vfilter_shadow">Bayangan</string>
+    <string name="overlay_vfilter_vivid">Cerlang</string>
+    <string name="overlay_vfilter_night">Malam</string>
+    <string name="overlay_crosshair">Crosshair bidik</string>
+    <string name="overlay_xhair_dot">Titik</string>
+    <string name="overlay_xhair_cross">Silang</string>
+    <string name="overlay_xhair_ring">Lingkar</string>
+    <string name="overlay_xhair_chevron">V</string>
+    <string name="overlay_xhair_cyan">Cyan</string>
+    <string name="overlay_xhair_green">Hijau</string>
+    <string name="overlay_xhair_red">Merah</string>
+    <string name="overlay_xhair_yellow">Kuning</string>
+    <string name="overlay_xhair_white">Putih</string>
+    <string name="overlay_afk_button">AFK Layar Hitam &amp; Kunci Sentuh</string>
+    <string name="overlay_afk_active">Game berjalan · Hemat layar OLED</string>
+    <string name="overlay_afk_slide_unlock">Geser kanan untuk buka</string>
+    <string name="overlay_report_share_card">Bagikan Kartu Benchmark (PNG)</string>
+    <string name="overlay_report_share_failed">Gagal mengekspor kartu benchmark</string>
 </resources>

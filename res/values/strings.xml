@@ -762,4 +762,25 @@
     <string name="expert_master_off_subtitle">Turn on the switch to unlock manual thermal, KProfiles, and kernel tuning</string>
     <string name="expert_profiles_title">Thermal &amp; scheduler</string>
     <string name="device_protection_network_title">Protection &amp; network</string>
+    <string name="audio_footsteps">Steps</string>
+    <string name="overlay_visual_filter">Visual filter</string>
+    <string name="overlay_vfilter_off">Off</string>
+    <string name="overlay_vfilter_shadow">Shadow</string>
+    <string name="overlay_vfilter_vivid">Vivid</string>
+    <string name="overlay_vfilter_night">Night</string>
+    <string name="overlay_crosshair">Aim crosshair</string>
+    <string name="overlay_xhair_dot">Dot</string>
+    <string name="overlay_xhair_cross">Cross</string>
+    <string name="overlay_xhair_ring">Ring</string>
+    <string name="overlay_xhair_chevron">V</string>
+    <string name="overlay_xhair_cyan">Cyan</string>
+    <string name="overlay_xhair_green">Green</string>
+    <string name="overlay_xhair_red">Red</string>
+    <string name="overlay_xhair_yellow">Yellow</string>
+    <string name="overlay_xhair_white">White</string>
+    <string name="overlay_afk_button">AFK Blackout &amp; Touch Lock</string>
+    <string name="overlay_afk_active">Game running · OLED power-save</string>
+    <string name="overlay_afk_slide_unlock">Slide right to unlock</string>
+    <string name="overlay_report_share_card">Share Benchmark Card (PNG)</string>
+    <string name="overlay_report_share_failed">Could not export benchmark card</string>
 </resources>

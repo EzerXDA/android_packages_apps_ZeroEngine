@@ -110,6 +110,7 @@ private fun audioLabel(preset: String): Int =
     when (preset) {
         EnginePrefs.AUDIO_BASS -> R.string.audio_bass
         EnginePrefs.AUDIO_VOCAL -> R.string.audio_vocal
+        EnginePrefs.AUDIO_FOOTSTEPS -> R.string.audio_footsteps
         EnginePrefs.AUDIO_FLAT -> R.string.audio_flat
         else -> R.string.audio_off
     }

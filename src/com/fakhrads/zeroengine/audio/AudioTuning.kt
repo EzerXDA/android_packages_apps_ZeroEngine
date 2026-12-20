@@ -29,6 +29,7 @@ class AudioTuning {
         when (preset) {
             PRESET_BASS -> attach(listOf(350, 250, 0, -200, -250, -250), 300)
             PRESET_VOCAL -> attach(listOf(-350, -200, 100, 300, 250, 50), 0)
+            PRESET_FOOTSTEPS -> attach(listOf(-450, -350, -50, 350, 450, 250), 0)
             else -> {
                 detach()
                 false
@@ -80,6 +81,7 @@ class AudioTuning {
 
         const val PRESET_BASS = "bass"
         const val PRESET_VOCAL = "vocal"
+        const val PRESET_FOOTSTEPS = "footsteps"
         const val PRESET_FLAT = "flat"
     }
 }

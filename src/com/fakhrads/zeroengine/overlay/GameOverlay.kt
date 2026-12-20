@@ -30,6 +30,7 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
 import android.os.SystemClock
+import android.provider.Settings
 import android.text.TextUtils
 import android.text.format.DateFormat
 import android.util.Log
@@ -119,6 +120,10 @@ class GameOverlay(
     private var fpsValue: TextView? = null
     private var monitorView: View? = null
     private var monitorRows: List<MonitorRow> = emptyList()
+
+    private val crosshairOverlay = CrosshairOverlay(context)
+    private val afkOverlay = AfkBlackoutOverlay(context)
+    private val pingMonitor = PingMonitor()
 
     // The edge handle: a slim capsule shaped like the navigation gesture, resting where the thumb
     // already is. A tap opens the panel; a drag parks it wherever it was dropped.
@@ -256,8 +261,35 @@ class GameOverlay(
         game = pkg
         taskId = task
         syncHandle()
+        syncVisualFilter(pkg)
+        syncCrosshair(pkg)
         updateCounters()
         if (prefs.musicPlayer) startMedia()
+    }
+
+    private fun syncVisualFilter(pkg: String?) {
+        val value = if (pkg != null) {
+            val mode = prefs.visualFilter(pkg)
+            if (mode > 0) "$pkg=$mode" else ""
+        } else {
+            ""
+        }
+        runCatching {
+            Settings.System.putString(context.contentResolver, "zeroone_game_visual_filter", value)
+        }
+    }
+
+    private fun syncCrosshair(pkg: String?) {
+        val style = if (pkg != null) prefs.crosshairStyle(pkg) else -1
+        if (pkg != null && style >= 0) {
+            crosshairOverlay.show(
+                style = style,
+                colorIndex = prefs.crosshairColor(pkg),
+                sizePreset = prefs.crosshairSize(pkg),
+            )
+        } else {
+            crosshairOverlay.hide()
+        }
     }
 
     /**
@@ -314,6 +346,7 @@ class GameOverlay(
             closePanel()
             openPanel()
         }
+        syncCrosshair(game)
     }
 
     fun hide() {
@@ -323,6 +356,10 @@ class GameOverlay(
         stopMedia()
         removeFpsCounter()
         removeMonitor()
+        crosshairOverlay.hide()
+        afkOverlay.hide()
+        pingMonitor.stop()
+        syncVisualFilter(null)
         game = null
         taskId = -1
         clearHistory()
@@ -893,6 +930,8 @@ class GameOverlay(
             addProfiles()
             addHud()
             addAudio()
+            addVisualFilter()
+            addCrosshairAndAfk()
             addMusic()
             addTools()
             addOpenWindows()
@@ -1415,9 +1454,99 @@ class GameOverlay(
             when (preset) {
                 EnginePrefs.AUDIO_BASS -> R.string.audio_bass
                 EnginePrefs.AUDIO_VOCAL -> R.string.audio_vocal
+                EnginePrefs.AUDIO_FOOTSTEPS -> R.string.audio_footsteps
                 EnginePrefs.AUDIO_FLAT -> R.string.audio_flat
                 else -> R.string.audio_off
             }
+
+        private fun addVisualFilter() {
+            caption(R.string.overlay_visual_filter)
+            val current = prefs.visualFilter(pkg)
+            content.addView(
+                segmented(
+                    listOf(
+                        context.getString(R.string.overlay_vfilter_off),
+                        context.getString(R.string.overlay_vfilter_shadow),
+                        context.getString(R.string.overlay_vfilter_vivid),
+                        context.getString(R.string.overlay_vfilter_night),
+                    ),
+                    current,
+                ) { index ->
+                    prefs.setVisualFilter(pkg, index)
+                    syncVisualFilter(pkg)
+                    reopen()
+                }
+            )
+        }
+
+        private fun addCrosshairAndAfk() {
+            caption(R.string.overlay_crosshair)
+            val style = prefs.crosshairStyle(pkg)
+            // 0=Off, 1=Dot, 2=Cross, 3=Ring, 4=Chevron
+            val styleIndex = (style + 1).coerceIn(0, 4)
+            content.addView(
+                segmented(
+                    listOf(
+                        context.getString(R.string.audio_off),
+                        context.getString(R.string.overlay_xhair_dot),
+                        context.getString(R.string.overlay_xhair_cross),
+                        context.getString(R.string.overlay_xhair_ring),
+                        context.getString(R.string.overlay_xhair_chevron),
+                    ),
+                    styleIndex,
+                ) { idx ->
+                    val nextStyle = idx - 1
+                    prefs.setCrosshairStyle(pkg, nextStyle)
+                    syncCrosshair(pkg)
+                    reopen()
+                }
+            )
+            if (style >= 0) {
+                val colorRow = segmented(
+                    listOf(
+                        context.getString(R.string.overlay_xhair_cyan),
+                        context.getString(R.string.overlay_xhair_green),
+                        context.getString(R.string.overlay_xhair_red),
+                        context.getString(R.string.overlay_xhair_yellow),
+                        context.getString(R.string.overlay_xhair_white),
+                    ),
+                    prefs.crosshairColor(pkg),
+                ) { colorIdx ->
+                    prefs.setCrosshairColor(pkg, colorIdx)
+                    syncCrosshair(pkg)
+                    reopen()
+                }
+                content.addView(
+                    colorRow,
+                    LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(6) },
+                )
+            }
+
+            // 1-tap AFK OLED Blackout & Touch Lock button
+            val afkBtn = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+                background = surface(
+                    color = palette.secondaryContainer,
+                    radiusDp = shapeRadius(PILL_RADIUS_DP),
+                    strokeColor = palette.shaded(palette.primary, 0x55),
+                )
+                setPadding(dp(12), dp(10), dp(12), dp(10))
+                setOnClickListener {
+                    haptic(HapticFeedbackConstants.CONFIRM)
+                    closePanel()
+                    afkOverlay.updateFps(fps)
+                    afkOverlay.show()
+                }
+            }
+            afkBtn.addView(
+                text(context.getString(R.string.overlay_afk_button), 12f, palette.onSecondaryContainer, bold = true),
+            )
+            content.addView(
+                afkBtn,
+                LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(10) },
+            )
+        }
 
         /** A row of choices in a pill, the chosen one filled: the panel's segmented button. */
         private fun segmented(
@@ -3001,8 +3130,10 @@ class GameOverlay(
         main.removeCallbacks(sample)
         if (wanted) {
             main.post(sample)
+            pingMonitor.start()
         } else {
             snapshot = null
+            pingMonitor.stop()
         }
     }
 
@@ -3012,6 +3143,7 @@ class GameOverlay(
         val s = snapshot
         rows[MONITOR_FPS].value.text = if (fps > 0f) fps.roundToInt().toString() else DASH
         rows[MONITOR_FPS].value.setTextColor(palette.frameColor((fps / targetHz).coerceIn(0f, 1f)))
+        if (afkOverlay.isShowing) afkOverlay.updateFps(fps)
         if (s == null) {
             for (index in MONITOR_CPU until rows.size) {
                 rows[index].value.text = DASH
@@ -3045,6 +3177,22 @@ class GameOverlay(
                 String.format(Locale.getDefault(), "%.1f W", it) + if (s.battery.charging) " +" else ""
             } ?: DASH
         rows[MONITOR_PWR].value.setTextColor(palette.onSurface)
+        val ping = pingMonitor.latest
+        if (MONITOR_NET < rows.size) {
+            if (ping != null) {
+                rows[MONITOR_NET].value.text = "${ping.rttMs}ms ±${ping.jitterMs}"
+                rows[MONITOR_NET].value.setTextColor(
+                    when {
+                        ping.rttMs <= 55 -> 0xFF7BD88F.toInt()
+                        ping.rttMs <= 110 -> 0xFFFFB74D.toInt()
+                        else -> 0xFFFF6B6B.toInt()
+                    },
+                )
+            } else {
+                rows[MONITOR_NET].value.text = DASH
+                rows[MONITOR_NET].value.setTextColor(palette.onSurfaceVariant)
+            }
+        }
     }
 
     /** A reading in degrees, with the decimal the panel shows and the monitor leaves out. */
@@ -3577,7 +3725,8 @@ class GameOverlay(
         private const val MONITOR_RAM = 4
         private const val MONITOR_TMP = 5
         private const val MONITOR_PWR = 6
-        private val MONITOR_LABELS = listOf("FPS", "CPU", "GPU", "DDR", "RAM", "TMP", "PWR")
+        private const val MONITOR_NET = 7
+        private val MONITOR_LABELS = listOf("FPS", "CPU", "GPU", "DDR", "RAM", "TMP", "PWR", "NET")
 
 
         private val DEFAULT_FLOATING_APPS =
