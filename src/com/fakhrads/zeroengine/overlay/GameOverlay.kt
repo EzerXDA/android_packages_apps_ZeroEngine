@@ -1522,30 +1522,32 @@ class GameOverlay(
                 )
             }
 
-            // 1-tap AFK OLED Blackout & Touch Lock button
-            val afkBtn = LinearLayout(context).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER
-                background = surface(
-                    color = palette.secondaryContainer,
-                    radiusDp = shapeRadius(PILL_RADIUS_DP),
-                    strokeColor = palette.shaded(palette.primary, 0x55),
-                )
-                setPadding(dp(12), dp(10), dp(12), dp(10))
-                setOnClickListener {
-                    haptic(HapticFeedbackConstants.CONFIRM)
-                    closePanel()
-                    afkOverlay.updateFps(fps)
-                    afkOverlay.show()
+            // 1-tap AFK OLED Blackout & Touch Lock button (when enabled in Panel settings)
+            if (prefs.afkBlackoutEnabled) {
+                val afkBtn = LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER
+                    background = surface(
+                        color = palette.secondaryContainer,
+                        radiusDp = shapeRadius(PILL_RADIUS_DP),
+                        strokeColor = palette.shaded(palette.primary, 0x55),
+                    )
+                    setPadding(dp(12), dp(10), dp(12), dp(10))
+                    setOnClickListener {
+                        haptic(HapticFeedbackConstants.CONFIRM)
+                        closePanel()
+                        afkOverlay.updateFps(fps)
+                        afkOverlay.show()
+                    }
                 }
+                afkBtn.addView(
+                    text(context.getString(R.string.overlay_afk_button), 12f, palette.onSecondaryContainer, bold = true),
+                )
+                content.addView(
+                    afkBtn,
+                    LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(10) },
+                )
             }
-            afkBtn.addView(
-                text(context.getString(R.string.overlay_afk_button), 12f, palette.onSecondaryContainer, bold = true),
-            )
-            content.addView(
-                afkBtn,
-                LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(10) },
-            )
         }
 
         /** A row of choices in a pill, the chosen one filled: the panel's segmented button. */
@@ -2533,6 +2535,18 @@ class GameOverlay(
             ) {
                 tools.setNavigationLocked(!tools.navigationLocked)
             },
+            Tile(
+                R.drawable.ic_overlay_lock,
+                R.string.overlay_afk_tile,
+                { afkOverlay.isShowing },
+                group = ToolGroup.FOCUS,
+                action = true,
+            ) {
+                closeRail()
+                closePanel()
+                afkOverlay.updateFps(fps)
+                afkOverlay.show()
+            },
             Tile(R.drawable.ic_overlay_touch, R.string.overlay_touch, { prefs.touchGameMode(pkg) }, group = ToolGroup.GAME) {
                 prefs.setTouchGameMode(pkg, !prefs.touchGameMode(pkg))
             },
@@ -2632,8 +2646,12 @@ class GameOverlay(
         fixed += railHud() to item
         fixed += railProfile(pkg) to item
         fixed += railDivider() to dp(1)
-        val tiles = toolTiles(pkg).associateBy { it.name }
-        RAIL_TOOLS.mapNotNull { tiles[it] }.forEach { fixed += railTool(it) to item }
+        val tiles = toolTiles(pkg)
+            .filter { it.name != R.string.overlay_afk_tile || prefs.afkBlackoutEnabled }
+            .associateBy { it.name }
+        RAIL_TOOLS
+            .mapNotNull { tiles[it] }
+            .forEach { fixed += railTool(it) to item }
         val more =
             railIcon(R.drawable.ic_overlay_apps, R.string.overlay_more) {
                 closeRail()
@@ -3662,6 +3680,7 @@ class GameOverlay(
                 R.string.overlay_record,
                 R.string.overlay_dnd,
                 R.string.overlay_brightness,
+                R.string.overlay_afk_tile,
             )
         private const val HANDLE_HEIGHT = 104
 

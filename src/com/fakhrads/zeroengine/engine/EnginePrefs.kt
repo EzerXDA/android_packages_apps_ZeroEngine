@@ -379,6 +379,11 @@ class EnginePrefs(context: Context) {
         get() = prefs.getBoolean(KEY_BATTERY_WATCH, false)
         set(value) = prefs.edit().putBoolean(KEY_BATTERY_WATCH, value).apply()
 
+    /** Whether the AFK OLED blackout & touch lock shortcut is shown in the rail and panel. */
+    var afkBlackoutEnabled: Boolean
+        get() = prefs.getBoolean("afk_blackout_enabled", true)
+        set(value) = prefs.edit().putBoolean("afk_blackout_enabled", value).apply()
+
     /** Whether Wi-Fi low latency (power save off) is forced for gaming. */
     var wifiLowLatency: Boolean
         get() = prefs.getBoolean(KEY_WIFI_LOW_LATENCY, false)

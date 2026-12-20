@@ -758,6 +758,8 @@
     <string name="overlay_xhair_yellow">Kuning</string>
     <string name="overlay_xhair_white">Putih</string>
     <string name="overlay_afk_button">AFK Layar Hitam &amp; Kunci Sentuh</string>
+    <string name="overlay_afk_tile">AFK Blackout</string>
+    <string name="panel_afk_summary">Tampilkan pintasan layar hitam OLED &amp; kunci sentuh di Quick Rail dan Panel Game</string>
     <string name="overlay_afk_active">Game berjalan · Hemat layar OLED</string>
     <string name="overlay_afk_slide_unlock">Geser kanan untuk buka</string>
     <string name="overlay_report_share_card">Bagikan Kartu Benchmark (PNG)</string>

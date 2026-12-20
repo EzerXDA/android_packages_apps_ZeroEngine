@@ -132,6 +132,7 @@ fun PanelScreen(open: (String) -> Unit, tabs: TabNav) {
     val wifiLowLatency = prefs.wifiLowLatency
     val refreshRatePerGame = prefs.refreshRatePerGame
     val musicPlayer = prefs.musicPlayer
+    val afkBlackoutEnabled = prefs.afkBlackoutEnabled
     val autoBoost = prefs.autoBoost
     val autoBypassCharging = prefs.autoBypassCharging
     val pingHost = prefs.pingHost
@@ -365,6 +366,13 @@ fun PanelScreen(open: (String) -> Unit, tabs: TabNav) {
                     subtitle = stringResource(R.string.panel_music_summary),
                     checked = musicPlayer,
                     onCheckedChange = { prefs.musicPlayer = it },
+                    enabled = overlayOn,
+                )
+                SettingSwitch(
+                    title = stringResource(R.string.overlay_afk_button),
+                    subtitle = stringResource(R.string.panel_afk_summary),
+                    checked = afkBlackoutEnabled,
+                    onCheckedChange = { prefs.afkBlackoutEnabled = it },
                     enabled = overlayOn,
                 )
             }
