@@ -158,7 +158,7 @@ object ScorecardRenderer {
         drawMetricTile(
             c, RectF(pad, gridTop, pad + tileW, gridTop + tileH),
             "AVG FPS", String.format(Locale.US, "%.1f", session.average),
-            "Min ${session.min.roundToInt()} fps", accent, platePaint, strokePaint,
+            "Min ${session.minimum.roundToInt()} fps", accent, platePaint, strokePaint,
         )
         drawMetricTile(
             c, RectF(pad + tileW + gap, gridTop, WIDTH - pad, gridTop + tileH),
