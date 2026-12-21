@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Fakhri Adi Saputra
 // SPDX-License-Identifier: Apache-2.0
 
-//! What a node held before the daemon first wrote it ("orig") and what the daemon wrote last
+//! What lets go of a node the daemon holds ("orig") and what the daemon wrote to it last
 //! ("mine"), kept on disk so that a daemon that dies, or a phone that loses power mid game, has
-//! them put back by the next start. The same two maps `GameSkinLoop.kt` kept in its preferences.
+//! the nodes let go by the next start. The same two maps `GameSkinLoop.kt` kept in its preferences.
 //!
 //! One line per entry, `orig<TAB>node<TAB>value` or `mine<TAB>node<TAB>value`; node paths and
 //! values never hold a tab or a newline (sysfs values are trimmed). Written to a temporary file
@@ -56,7 +56,7 @@ impl Store {
         self.orig.is_empty() && self.mine.is_empty()
     }
 
-    /// Node to the value it held before the first write.
+    /// Node to the value that lets go of it.
     pub fn orig(&self) -> &BTreeMap<String, String> {
         &self.orig
     }
@@ -66,7 +66,7 @@ impl Store {
         self.mine.get(node).map(String::as_str)
     }
 
-    /// Saves what `node` held before.
+    /// Saves what lets go of `node`.
     pub fn set_orig(&mut self, node: &str, value: &str) {
         if self.orig.get(node).map(String::as_str) != Some(value) {
             self.orig.insert(node.to_string(), clean(value));

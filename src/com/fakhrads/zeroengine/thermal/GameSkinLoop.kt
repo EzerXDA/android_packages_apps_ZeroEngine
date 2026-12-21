@@ -11,6 +11,7 @@ import android.os.SystemClock
 import android.util.Log
 import com.fakhrads.zeroengine.device.DeviceConfig
 import com.fakhrads.zeroengine.engine.NativeEngine
+import com.fakhrads.zeroengine.tuning.KernelTweaks
 import java.io.File
 import kotlin.math.pow
 
@@ -36,17 +37,17 @@ import kotlin.math.pow
  * keeps as the lowest safe GPU maximum, instead of Yasvara's 515 MHz.
  *
  * The caps are added limits: scaling_max_freq and kgsl max_clock_mhz are requests of their own,
- * and the kernel takes the tightest of them, mi_thermald's included. What a node held before is
- * kept, also on disk so that a ZeroEngine that dies in a game has it put back by [repair], and is
- * written back when the game ends; a value someone else writes meanwhile becomes the one to put
- * back. Engine thread only.
+ * and the kernel takes the tightest of them, mi_thermald's included. Reading either node gives that
+ * tightest limit, so what it reads is never put back: the end of a game writes the hardware's
+ * highest step instead, and then Expert mode's own limits again. The nodes held are kept on disk,
+ * so [repair] lets go of them after a ZeroEngine that died in a game. Engine thread only.
  *
  * With zeroengined running ([NativeEngine]) the daemon holds the game instead, with the same
  * controller ported line for line: a crash in ZeroEngine then puts the caps back at once instead
  * of at its next start. This loop runs only when the daemon is missing or turns the game down, and
  * takes over for the rest of a game whose daemon died.
  */
-class GameSkinLoop(context: Context, private val handler: Handler) {
+class GameSkinLoop(private val context: Context, private val handler: Handler) {
 
     private val store =
         context.createDeviceProtectedStorageContext()
@@ -80,6 +81,8 @@ class GameSkinLoop(context: Context, private val handler: Handler) {
             if (byDaemon) NativeEngine.stopSkinLoop()
             byDaemon = false
             restore()
+            // The limits of Expert mode share these nodes, and letting go lifted them too
+            KernelTweaks.reapplyLimits(context)
             return
         }
         if (NativeEngine.startSkinLoop(game)) {
@@ -131,9 +134,9 @@ class GameSkinLoop(context: Context, private val handler: Handler) {
         clusters.forEach { cluster ->
             val position = if (out >= 1.0) 1.0 else if (out <= 0.0) 0.0 else out.pow(cluster.exponent)
             val cap = if (emergency) cluster.emergency else cluster.cap(position)
-            write(cluster.node, cap.toString())
+            write(cluster.node, cap, cluster.top)
         }
-        gpu?.let { write(it.node, it.capMhz(if (emergency) 0.0 else out).toString()) }
+        gpu?.let { write(it.node, it.capMhz(if (emergency) 0.0 else out), it.top) }
 
         if (kotlin.math.abs(out - loggedOutput) >= 0.1 || (out == 1.0) != (loggedOutput == 1.0)) {
             loggedOutput = out
@@ -142,28 +145,31 @@ class GameSkinLoop(context: Context, private val handler: Handler) {
         }
     }
 
-    /** Writes [value] to [node], keeping what the node held before the first write. */
-    private fun write(node: String, value: String) {
+    /**
+     * Asks for [cap] on [node]; [top] is what lets go of it again. What the node reads is never
+     * kept for that: it is the tightest of every request, so a thermal limit of the moment would
+     * come back as ours and hold until the next reboot.
+     */
+    private fun write(node: String, cap: Long, top: Long) {
         val current = read(node) ?: return
-        val mine = store.getString(KEY_MINE + node, null)
-        if (mine == null || current != mine) {
-            // First write, or someone else wrote since ours: that is the value to put back
-            store.edit().putString(KEY_ORIGINAL + node, current).apply()
-        }
-        if (current != value && !put(node, value)) return
+        val value = cap.toString()
+        store.edit().putString(KEY_ORIGINAL + node, top.toString()).apply()
+        // Also when the node already reads the value: that can be someone else's limit
+        val asked = store.getString(KEY_MINE + node, null) == value && current == value
+        if (!asked && !put(node, value)) return
         store.edit().putString(KEY_MINE + node, value).apply()
     }
 
     private fun restore() {
-        val originals =
+        val held =
             store.all.filterKeys { it.startsWith(KEY_ORIGINAL) }
                 .mapKeys { it.key.removePrefix(KEY_ORIGINAL) }
-        for ((node, value) in originals) {
-            val mine = store.getString(KEY_MINE + node, null)
-            // Only a node that still holds our value is put back; another writer's value stays
-            if (value is String && (mine == null || read(node) == mine)) put(node, value)
+        for ((node, saved) in held) {
+            // A state saved by an older version holds what the node read, which may be a limit
+            val top = clusters.firstOrNull { it.node == node }?.top ?: gpu?.takeIf { it.node == node }?.top
+            put(node, top?.toString() ?: saved as? String ?: continue)
         }
-        if (originals.isNotEmpty()) Log.i(TAG, "Released, limits put back")
+        if (held.isNotEmpty()) Log.i(TAG, "Released, limits lifted")
         store.edit().clear().apply()
     }
 
@@ -181,6 +187,8 @@ class GameSkinLoop(context: Context, private val handler: Handler) {
         val ceiling: Long,
         val exponent: Double,
         val emergency: Long,
+        /** The highest step: no limit. */
+        val top: Long,
     ) {
         /** The highest step at or below [position] of the way from the floor to the ceiling. */
         fun cap(position: Double): Long {
@@ -190,7 +198,14 @@ class GameSkinLoop(context: Context, private val handler: Handler) {
         }
     }
 
-    private class Gpu(val node: String, val levelsMhz: List<Long>, val floor: Long, val ceiling: Long) {
+    private class Gpu(
+        val node: String,
+        val levelsMhz: List<Long>,
+        val floor: Long,
+        val ceiling: Long,
+        /** The highest level: no limit. */
+        val top: Long,
+    ) {
         fun capMhz(position: Double): Long {
             val target = floor + ((ceiling - floor) * position.coerceIn(0.0, 1.0)).toLong()
             return levelsMhz.lastOrNull { it <= target }?.coerceAtLeast(floor) ?: floor
@@ -215,6 +230,7 @@ class GameSkinLoop(context: Context, private val handler: Handler) {
                 ceiling = step(minOf(c.ceilingKhz, top)),
                 exponent = c.exponent,
                 emergency = step(c.emergencyKhz),
+                top = top,
             )
         }
 
@@ -231,7 +247,7 @@ class GameSkinLoop(context: Context, private val handler: Handler) {
         fun level(mhz: Long) = levels.lastOrNull { it <= mhz } ?: levels.first()
         // The floor is the lowest level at or above the blur floor
         val floor = levels.firstOrNull { it >= floorMhz } ?: levels.last()
-        return Gpu("$GPU_DIR/max_clock_mhz", levels, floor, maxOf(floor, level(ceilingMhz)))
+        return Gpu("$GPU_DIR/max_clock_mhz", levels, floor, maxOf(floor, level(ceilingMhz)), levels.last())
     }
 
     private fun words(path: String): List<String> =

@@ -121,7 +121,7 @@ impl Engine {
         true
     }
 
-    /// Ends the loop and puts back what the nodes held before it.
+    /// Ends the loop and lifts its limits.
     pub fn stop_skin_loop(&self) {
         let mut inner = self.lock();
         if inner.skin_loop.tracking().is_some() {

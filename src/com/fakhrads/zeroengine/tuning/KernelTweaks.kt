@@ -251,7 +251,9 @@ object KernelTweaks {
         return listOfNotNull(
             knob("gpu_min", Group.GPU, Kind.MIN_FREQ, null, levels, "$GPU_CLOCK/min_clock_mhz", null,
                 atMost(floorMhz)),
-            knob("gpu_max", Group.GPU, Kind.MAX_FREQ, null, levels, "$GPU_CLOCK/max_clock_mhz", null,
+            knob("gpu_max", Group.GPU, Kind.MAX_FREQ, null, levels, "$GPU_CLOCK/max_clock_mhz",
+                // Not the value it had: reading it gives the thermal limit of that moment
+                levels.last(),
                 atLeast(floorMhz)),
         )
     }
@@ -404,6 +406,19 @@ object KernelTweaks {
         Log.i(TAG, "${knob.key} = $value" + if (ok) "" else " failed")
         if (ok) prefs.edit().putString(KEY_PREFIX + knob.key, value).apply()
         return ok
+    }
+
+    /**
+     * Writes the chosen maximums again, after the game skin loop let go of the nodes it shares
+     * with them.
+     */
+    fun reapplyLimits(context: Context) {
+        val stored = prefs(context).all.keys
+        if (stored.none { it.startsWith(KEY_PREFIX) && it.endsWith("_max") && !it.startsWith(ORIG_PREFIX) }) return
+        knobs().filter { it.kind == Kind.MAX_FREQ }.forEach { knob ->
+            val value = chosen(context, knob) ?: return@forEach
+            if (!knob.write(value)) Log.w(TAG, "Cannot write ${knob.key} = $value again")
+        }
     }
 
     /**

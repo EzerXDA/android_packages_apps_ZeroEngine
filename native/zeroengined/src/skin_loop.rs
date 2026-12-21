@@ -11,10 +11,13 @@
 //! come from device.json (game_skin_loop); a device without that block has no loop.
 //!
 //! The caps are added limits: scaling_max_freq and kgsl max_clock_mhz are requests of their own,
-//! and the kernel takes the tightest of them, mi_thermald's included. What a node held before is
-//! kept in the [Store], on disk, and written back when the game ends, when the client dies, or
-//! when the daemon starts again after dying in a game; a value someone else writes meanwhile
-//! becomes the one to put back.
+//! and the kernel takes the tightest of them, mi_thermald's included. Reading either node gives
+//! that tightest limit, not the request behind the node, so what it reads is never put back: it
+//! would turn a thermal limit of the moment into a request that holds until the next reboot. The
+//! end of a game takes the request away instead, by writing the hardware's highest step, and
+//! ZeroEngine then writes Expert mode's own limits again. The nodes held are kept in the [Store],
+//! on disk, so they are also let go when the client dies, or when the daemon starts again after
+//! dying in a game.
 //!
 //! The tick itself is driven from outside ([crate::engine]) so the loop stays testable.
 
@@ -40,6 +43,8 @@ struct Cluster {
     ceiling: i64,
     exponent: f64,
     emergency: i64,
+    /// The highest step: no limit
+    top: i64,
 }
 
 impl Cluster {
@@ -59,6 +64,8 @@ struct Gpu {
     levels_mhz: Vec<i64>,
     floor: i64,
     ceiling: i64,
+    /// The highest level: no limit
+    top: i64,
 }
 
 impl Gpu {
@@ -187,12 +194,12 @@ impl SkinLoop {
                 out.powf(cluster.exponent)
             };
             let cap = if emergency { cluster.emergency } else { cluster.cap(position) };
-            self.write(&cluster.node, &cap.to_string());
+            self.write(&cluster.node, cap, cluster.top);
             caps.push(cap.to_string());
         }
         if let Some(gpu) = self.gpu().cloned() {
             let cap = gpu.cap_mhz(if emergency { 0.0 } else { out });
-            self.write(&gpu.node, &cap.to_string());
+            self.write(&gpu.node, cap, gpu.top);
             caps.push(cap.to_string());
         }
         self.telemetry.row(now_ms, skin, out, emergency, &caps);
@@ -209,33 +216,37 @@ impl SkinLoop {
         }
     }
 
-    /// Writes `value` to `node`, keeping what the node held before the first write.
-    fn write(&mut self, node: &str, value: &str) {
+    /// Asks for `cap` on `node`; `top` is what lets go of it again.
+    fn write(&mut self, node: &str, cap: i64, top: i64) {
         let Some(current) = self.sys.read(node) else { return };
-        let mine = self.store.mine(node).map(str::to_string);
-        if mine.as_deref() != Some(current.as_str()) {
-            // First write, or someone else wrote since ours: that is the value to put back
-            self.store.set_orig(node, &current);
-        }
-        if current != value && !self.put(node, value) {
+        let value = cap.to_string();
+        self.store.set_orig(node, &top.to_string());
+        // Also when the node already reads `value`: that can be someone else's limit
+        let asked = self.store.mine(node) == Some(value.as_str()) && current == value;
+        if !asked && !self.put(node, &value) {
             return;
         }
-        self.store.set_mine(node, value);
+        self.store.set_mine(node, &value);
     }
 
     fn restore(&mut self) {
-        let originals = self.store.orig().clone();
-        for (node, value) in &originals {
-            let mine = self.store.mine(node).map(str::to_string);
-            // Only a node that still holds our value is put back; another writer's value stays
-            if mine.is_none() || self.sys.read(node) == mine {
-                self.put(node, value);
-            }
+        let held = self.store.orig().clone();
+        for (node, saved) in &held {
+            // A state saved by an older daemon holds what the node read, which may be a limit
+            let top = self.top_of(node).map(|t| t.to_string());
+            self.put(node, top.as_ref().unwrap_or(saved));
         }
-        if !originals.is_empty() {
-            info!("Released, limits put back");
+        if !held.is_empty() {
+            info!("Released, limits lifted");
         }
         self.store.clear();
+    }
+
+    fn top_of(&mut self, node: &str) -> Option<i64> {
+        if let Some(c) = self.clusters().iter().find(|c| c.node == node) {
+            return Some(c.top);
+        }
+        self.gpu().filter(|g| g.node == node).map(|g| g.top)
     }
 
     fn put(&self, node: &str, value: &str) -> bool {
@@ -290,6 +301,7 @@ impl SkinLoop {
                     ceiling: step(c.ceiling_khz.min(top)),
                     exponent: c.exponent,
                     emergency: step(c.emergency_khz),
+                    top,
                     steps: steps.clone(),
                 })
             })
@@ -318,6 +330,7 @@ impl SkinLoop {
             node: format!("{GPU_DIR}/max_clock_mhz"),
             floor,
             ceiling: floor.max(level(ceiling_mhz)),
+            top: *levels.last().unwrap(),
             levels_mhz: levels.clone(),
         })
     }
@@ -393,7 +406,7 @@ mod tests {
     }
 
     #[test]
-    fn emergency_floors_and_another_writer_wins() {
+    fn emergency_floors() {
         let dir = crate::testutil::TempDir::new();
         device(dir.path(), 51000);
         let mut l = new_loop(dir.path(), Store::memory());
@@ -402,13 +415,42 @@ mod tests {
         assert_eq!(get(dir.path(), MAX0), "1075200");
         assert_eq!(get(dir.path(), MAX7), "787200");
         assert_eq!(get(dir.path(), GPU), "644");
-        // Someone else writes the prime cap: that value is the one to keep
-        put(dir.path(), MAX7, "1600000\n");
-        l.tick(3000);
-        put(dir.path(), MAX7, "1600000\n");
         l.track(None);
-        assert_eq!(get(dir.path(), MAX7), "1600000");
         assert_eq!(get(dir.path(), MAX0), "2000000");
+        assert_eq!(get(dir.path(), MAX7), "3000000");
+        assert_eq!(get(dir.path(), GPU), "1100");
+    }
+
+    #[test]
+    fn a_thermal_limit_is_never_put_back() {
+        let dir = crate::testutil::TempDir::new();
+        device(dir.path(), 30000);
+        // mi_thermald holds the prime cluster and the GPU when the game starts: the nodes read it
+        put(dir.path(), MAX7, "1600000\n");
+        put(dir.path(), GPU, "644\n");
+        let mut l = new_loop(dir.path(), Store::memory());
+        l.track(Some("game"));
+        l.tick(1000);
+        // and tightens the little cluster below the loop's own cap while it is played
+        put(dir.path(), MAX0, "1500000\n");
+        l.tick(3000);
+        put(dir.path(), MAX0, "1500000\n");
+        l.track(None);
+        assert_eq!(get(dir.path(), MAX0), "2000000");
+        assert_eq!(get(dir.path(), MAX7), "3000000");
+        assert_eq!(get(dir.path(), GPU), "1100");
+    }
+
+    #[test]
+    fn a_state_of_an_older_daemon_does_not_bring_its_limit_back() {
+        let dir = crate::testutil::TempDir::new();
+        device(dir.path(), 30000);
+        let state = dir.path().join("state");
+        let mut old = Store::open(&state);
+        old.set_orig(MAX7, "1600000");
+        old.set_mine(MAX7, "2169600");
+        new_loop(dir.path(), Store::open(&state)).repair();
+        assert_eq!(get(dir.path(), MAX7), "3000000");
     }
 
     #[test]
@@ -439,6 +481,7 @@ mod tests {
             ceiling: 1900800,
             exponent: 1.0,
             emergency: 1075200,
+            top: 1900800,
         };
         assert_eq!(c.cap(1.0), 1900800);
         assert_eq!(c.cap(0.0), 1075200);

@@ -34,7 +34,7 @@ interface IZeroEngineDaemon {
      */
     boolean startSkinLoop(String pkg);
 
-    /** Ends the loop and puts back what the nodes held before it. */
+    /** Ends the loop and lifts its limits; Expert mode's own are ZeroEngine's to write again. */
     void stopSkinLoop();
 
     /** What to write when ZeroEngine dies (what its onDestroy would put back). Same lengths. */
