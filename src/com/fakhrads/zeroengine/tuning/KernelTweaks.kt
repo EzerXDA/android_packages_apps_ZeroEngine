@@ -75,14 +75,11 @@ object KernelTweaks {
     private const val CPUFREQ = "/sys/devices/system/cpu/cpufreq"
     private const val GPU_DEVFREQ = "/sys/class/kgsl/kgsl-3d0/devfreq"
     // The POCO F7 has no kgsl devfreq class: the GPU takes its limits as clock levels in MHz instead, and a
-    // level has to be one of the power levels exactly. Neither MHz node is Expert mode's own: perfd
-    // writes min_clock_mhz (see GpuFloor), and max_clock_mhz is kgsl's thermal limit, which
-    // mi_thermald and the thermal core replace. max_pwrlevel is a ceiling next to that one.
+    // level has to be one of the power levels exactly. Neither MHz node is Expert mode's alone: perfd
+    // writes min_clock_mhz (see GpuFloor), and the game skin loop max_clock_mhz (see maxLimits).
+    // max_clock_mhz is a PM QoS request next to thermal's own limit, which is why the ceiling goes
+    // there and not to max_pwrlevel: that one perfd writes for its hints and puts back after them.
     private const val GPU_CLOCK = "/sys/class/kgsl/kgsl-3d0"
-    private const val GPU_MAX_LEVEL = "$GPU_CLOCK/max_pwrlevel"
-    // A ceiling cannot go under a floor perfd holds at that moment: tried again until its boost ends
-    private const val GPU_MAX_TRIES = 5
-    private const val GPU_MAX_RETRY_MS = 250L
     private const val GPU_LEVELS_HZ = "$GPU_CLOCK/gpu_available_frequencies"
     /**
      * The queue of the block device Expert mode tunes: storage.block in device.json, else the first
@@ -156,8 +153,6 @@ object KernelTweaks {
         /** For a knob that goes through a HAL instead of a node: the write and whether it works. */
         private val halWrite: ((String) -> Boolean)? = null,
         private val halAvailable: (() -> Boolean)? = null,
-        /** Read instead of [readPath], for a limit that is made of more than one node. */
-        private val readNow: (() -> String?)? = null,
         /** How many Hz one unit of a frequency choice is (kHz for cpufreq, MHz for kgsl levels). */
         val unitHz: Long = 1,
         /** The clock this limit is for, as it runs now, in Hz. */
@@ -172,10 +167,12 @@ object KernelTweaks {
         fun isPinning(value: String): Boolean = kind == Kind.GOVERNOR && value in PINNING_GOVERNORS
 
         /** What the kernel reports now (for limits, that already includes the other requests). */
-        fun current(): String? =
-            if (readNow != null) readNow.invoke() else readPath?.let(::read)?.let(parse)
+        fun current(): String? = readPath?.let(::read)?.let(parse)
 
-        val readable: Boolean get() = readPath != null || readNow != null
+        val readable: Boolean get() = readPath != null
+
+        /** The node [write] writes, null for a knob that has none. */
+        internal val node: String? get() = writePath
 
         /** What the CPU cluster or GPU runs at now, in Hz; null for every other knob. */
         fun clockHz(): Long? = clockNow?.invoke()
@@ -287,40 +284,10 @@ object KernelTweaks {
                     null, atMost(floorMhz), MHZ)
             }
         val max =
-            if (runCatching { File(GPU_MAX_LEVEL).canWrite() }.getOrDefault(false)) {
-                Knob("gpu_max", Group.GPU, Kind.MAX_FREQ, null, levels, atLeast(floorMhz),
-                    null, null, { it.trim() }, levels.last(),
-                    halWrite = { writeGpuCeiling(table.indexOf(it.toLong())) },
-                    halAvailable = { true }, readNow = { gpuCeilingMhz(table)?.toString() },
-                    unitHz = MHZ, clockNow = ::gpuClockHz)
-            } else {
-                knob("gpu_max", Group.GPU, Kind.MAX_FREQ, null, levels, "$GPU_CLOCK/max_clock_mhz",
-                    // Not the value it had: reading it gives the thermal limit of that moment
-                    levels.last(), atLeast(floorMhz), MHZ, ::gpuClockHz)
-            }
+            knob("gpu_max", Group.GPU, Kind.MAX_FREQ, null, levels, "$GPU_CLOCK/max_clock_mhz",
+                // Not the value it had: reading it gives the thermal limit of that moment
+                levels.last(), atLeast(floorMhz), MHZ, ::gpuClockHz)
         return listOfNotNull(min, max)
-    }
-
-    /** The tightest of the GPU's ceilings now: Expert mode's (max_pwrlevel) and the thermal one. */
-    private fun gpuCeilingMhz(table: List<Long>): Long? =
-        listOfNotNull(
-            read(GPU_MAX_LEVEL)?.trim()?.toIntOrNull()?.let(table::getOrNull),
-            read("$GPU_CLOCK/max_clock_mhz")?.trim()?.toLongOrNull(),
-        ).minOrNull()
-
-    /**
-     * kgsl quietly raises a ceiling to the floor of that moment, so a boost perfd holds while the
-     * finger is still on the dialog would leave it too high: what the node took is checked.
-     */
-    private fun writeGpuCeiling(level: Int): Boolean {
-        if (level < 0) return false
-        repeat(GPU_MAX_TRIES) { attempt ->
-            if (attempt > 0) Thread.sleep(GPU_MAX_RETRY_MS)
-            if (!writeFile(GPU_MAX_LEVEL, level.toString())) return false
-            if (read(GPU_MAX_LEVEL)?.trim() == level.toString()) return true
-        }
-        Log.w(TAG, "$GPU_MAX_LEVEL stays at ${read(GPU_MAX_LEVEL)?.trim()} instead of $level")
-        return false
     }
 
     private fun storageKnobs(): List<Knob> {
@@ -490,12 +457,28 @@ object KernelTweaks {
     }
 
     /**
-     * Writes the chosen maximums again, after the game skin loop let go of the nodes it shares
-     * with them.
+     * The chosen maximums by node. The game skin loop writes the same nodes and has to stay at or
+     * below these: a node holds one request, so its cap takes the place of the one chosen here.
+     */
+    fun maxLimits(context: Context): Map<String, Long> {
+        if (!hasMaxLimits(context)) return emptyMap()
+        return knobs().filter { it.kind == Kind.MAX_FREQ }.mapNotNull { knob ->
+            val node = knob.node ?: return@mapNotNull null
+            chosen(context, knob)?.toLongOrNull()?.let { node to it }
+        }.toMap()
+    }
+
+    private fun hasMaxLimits(context: Context): Boolean =
+        prefs(context).all.keys.any {
+            it.startsWith(KEY_PREFIX) && it.endsWith("_max") && !it.startsWith(ORIG_PREFIX)
+        }
+
+    /**
+     * Writes the chosen maximums again: after the game skin loop let go of the nodes it shares with
+     * them, and before zeroengined starts its loop, which keeps to what was last written through it.
      */
     fun reapplyLimits(context: Context) {
-        val stored = prefs(context).all.keys
-        if (stored.none { it.startsWith(KEY_PREFIX) && it.endsWith("_max") && !it.startsWith(ORIG_PREFIX) }) return
+        if (!hasMaxLimits(context)) return
         knobs().filter { it.kind == Kind.MAX_FREQ }.forEach { knob ->
             val value = chosen(context, knob) ?: return@forEach
             if (!knob.write(value)) Log.w(TAG, "Cannot write ${knob.key} = $value again")

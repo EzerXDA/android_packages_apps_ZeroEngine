@@ -15,11 +15,17 @@
 //! that tightest limit, not the request behind the node, so what it reads is never put back: it
 //! would turn a thermal limit of the moment into a request that holds until the next reboot. The
 //! end of a game takes the request away instead, by writing the hardware's highest step, and
-//! ZeroEngine then writes Expert mode's own limits again. The nodes held are kept in the [Store],
+//! ZeroEngine then writes Expert mode's own limits again.
+//!
+//! Expert mode's maximums go to the same nodes, and a node holds one request for both: the loop
+//! would raise a maximum chosen below its cap. What ZeroEngine last wrote is therefore kept
+//! ([SkinLoop::client_wrote]) and no cap goes above it. The nodes held are kept in the [Store],
 //! on disk, so they are also let go when the client dies, or when the daemon starts again after
 //! dying in a game.
 //!
 //! The tick itself is driven from outside ([crate::engine]) so the loop stays testable.
+
+use std::collections::BTreeMap;
 
 use log::{info, warn};
 
@@ -85,6 +91,8 @@ pub struct SkinLoop {
     clusters: Option<Vec<Cluster>>,
     gpu: Option<Option<Gpu>>,
     pkg: Option<String>,
+    /// The maximum ZeroEngine last wrote, by node.
+    chosen: BTreeMap<String, i64>,
     controller: SkinController,
     last_tick_ms: u64,
     logged_output: f64,
@@ -109,6 +117,7 @@ impl SkinLoop {
             clusters: None,
             gpu: None,
             pkg: None,
+            chosen: BTreeMap::new(),
             controller: SkinController::default(),
             last_tick_ms: 0,
             logged_output: -1.0,
@@ -160,6 +169,19 @@ impl SkinLoop {
         true
     }
 
+    /// ZeroEngine wrote `value` to `node`: the most the loop may ask for there.
+    pub fn client_wrote(&mut self, node: &str, value: &str) {
+        let Ok(value) = value.trim().parse::<i64>() else { return };
+        if self.top_of(node).is_some() {
+            self.chosen.insert(node.to_string(), value);
+        }
+    }
+
+    /// `cap`, or the maximum ZeroEngine chose for `node` when that is lower.
+    fn within_chosen(&self, node: &str, cap: i64) -> i64 {
+        self.chosen.get(node).map_or(cap, |c| cap.min(*c))
+    }
+
     /// Puts back the limits an earlier run left applied.
     pub fn repair(&mut self) {
         if !self.store.is_empty() {
@@ -194,11 +216,12 @@ impl SkinLoop {
                 out.powf(cluster.exponent)
             };
             let cap = if emergency { cluster.emergency } else { cluster.cap(position) };
+            let cap = self.within_chosen(&cluster.node, cap);
             self.write(&cluster.node, cap, cluster.top);
             caps.push(cap.to_string());
         }
         if let Some(gpu) = self.gpu().cloned() {
-            let cap = gpu.cap_mhz(if emergency { 0.0 } else { out });
+            let cap = self.within_chosen(&gpu.node, gpu.cap_mhz(if emergency { 0.0 } else { out }));
             self.write(&gpu.node, cap, gpu.top);
             caps.push(cap.to_string());
         }
@@ -233,7 +256,7 @@ impl SkinLoop {
         let held = self.store.orig().clone();
         for (node, saved) in &held {
             // A state saved by an older daemon holds what the node read, which may be a limit
-            let top = self.top_of(node).map(|t| t.to_string());
+            let top = self.top_of(node).map(|t| self.within_chosen(node, t).to_string());
             self.put(node, top.as_ref().unwrap_or(saved));
         }
         if !held.is_empty() {
@@ -439,6 +462,30 @@ mod tests {
         assert_eq!(get(dir.path(), MAX0), "2000000");
         assert_eq!(get(dir.path(), MAX7), "3000000");
         assert_eq!(get(dir.path(), GPU), "1100");
+    }
+
+    #[test]
+    fn a_chosen_maximum_is_never_raised() {
+        let dir = crate::testutil::TempDir::new();
+        device(dir.path(), 30000);
+        let mut l = new_loop(dir.path(), Store::memory());
+        l.client_wrote(MAX0, "1500000");
+        l.client_wrote(GPU, "644\n");
+        l.client_wrote("/sys/block/sda/queue/read_ahead_kb", "128");
+        l.track(Some("game"));
+        l.tick(1000);
+        assert_eq!(get(dir.path(), MAX0), "1500000");
+        assert_eq!(get(dir.path(), GPU), "644");
+        // Nothing was chosen for this one
+        assert_eq!(get(dir.path(), MAX7), "2169600");
+        // Expert mode's reset writes the highest step, which limits nothing
+        l.client_wrote(MAX0, "2000000");
+        l.tick(3000);
+        assert_eq!(get(dir.path(), MAX0), "1900800");
+        // and what is still chosen at the end of the game stays
+        l.track(None);
+        assert_eq!(get(dir.path(), MAX0), "2000000");
+        assert_eq!(get(dir.path(), GPU), "644");
     }
 
     #[test]

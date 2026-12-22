@@ -96,12 +96,13 @@ impl Engine {
 
     /// Writes `value` to `path` for ZeroEngine. Err tells why not, for its log.
     pub fn write_node(&self, path: &str, value: &str) -> Result<(), String> {
-        let inner = self.lock();
+        let mut inner = self.lock();
         let kind = inner.policy.node(path).ok_or_else(|| format!("{path} is not a node the daemon writes"))?;
         if !Policy::value_ok(value) {
             return Err(format!("refusing value {value:?} for {path}"));
         }
         inner.sys.write(path, value).map_err(|e| format!("cannot write {value} to {path}: {e}"))?;
+        inner.skin_loop.client_wrote(path, value);
         info!("{kind:?} {path} = {value}");
         Ok(())
     }

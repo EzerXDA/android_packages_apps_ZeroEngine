@@ -39,7 +39,8 @@ import kotlin.math.pow
  * The caps are added limits: scaling_max_freq and kgsl max_clock_mhz are requests of their own,
  * and the kernel takes the tightest of them, mi_thermald's included. Reading either node gives that
  * tightest limit, so what it reads is never put back: the end of a game writes the hardware's
- * highest step instead, and then Expert mode's own limits again. The nodes held are kept on disk,
+ * highest step instead, and then Expert mode's own limits again. A node holds one request for both,
+ * so a cap never goes above the maximum chosen in Expert mode. The nodes held are kept on disk,
  * so [repair] lets go of them after a ZeroEngine that died in a game. Engine thread only.
  *
  * With zeroengined running ([NativeEngine]) the daemon holds the game instead, with the same
@@ -85,6 +86,8 @@ class GameSkinLoop(private val context: Context, private val handler: Handler) {
             KernelTweaks.reapplyLimits(context)
             return
         }
+        // The daemon keeps to the maximums written through it; one that restarted knows of none
+        KernelTweaks.reapplyLimits(context)
         if (NativeEngine.startSkinLoop(game)) {
             // What this loop held for an earlier game goes back before the daemon takes the nodes
             restore()
@@ -130,13 +133,17 @@ class GameSkinLoop(private val context: Context, private val handler: Handler) {
         lastTick = now
         val out = controller.update(skin, cfg.targetMc, dt)
         val emergency = skin >= cfg.emergencyMc
+        val chosen = KernelTweaks.maxLimits(context)
 
         clusters.forEach { cluster ->
             val position = if (out >= 1.0) 1.0 else if (out <= 0.0) 0.0 else out.pow(cluster.exponent)
             val cap = if (emergency) cluster.emergency else cluster.cap(position)
-            write(cluster.node, cap, cluster.top)
+            write(cluster.node, minOf(cap, chosen[cluster.node] ?: cap), cluster.top)
         }
-        gpu?.let { write(it.node, it.capMhz(if (emergency) 0.0 else out), it.top) }
+        gpu?.let {
+            val cap = it.capMhz(if (emergency) 0.0 else out)
+            write(it.node, minOf(cap, chosen[it.node] ?: cap), it.top)
+        }
 
         if (kotlin.math.abs(out - loggedOutput) >= 0.1 || (out == 1.0) != (loggedOutput == 1.0)) {
             loggedOutput = out
