@@ -367,6 +367,8 @@
     <string name="expert_tcp">TCP congestion control</string>
     <string name="expert_kernel">Kernel default · now %1$s</string>
     <string name="expert_set">Set to %1$s · now %2$s</string>
+    <string name="expert_set_held">Set to %1$s · the system limits it to %2$s</string>
+    <string name="expert_kprofiles_caps">The CPU profile (%1$s) can keep the CPU slower than this maximum.</string>
     <string name="expert_locked">This build cannot change it</string>
     <string name="expert_failed">The kernel refused this value</string>
     <string name="expert_reset">Reset to kernel defaults</string>
@@ -567,6 +569,7 @@
     <string name="expert_keep_title">Keep this limit?</string>
     <string name="expert_keep_message">It goes back to the previous value in %1$d s unless you keep it, so a limit that makes the phone too slow to use undoes itself.</string>
     <string name="expert_keep">Keep</string>
+    <string name="expert_keep_undone">Nobody confirmed the new limit, so the previous one is back</string>
     <string name="expert_keep_undo">Undo</string>
     <string name="profile_heavy">Heavy</string>
     <string name="profile_heavy_summary">Xiaomi\'s profile for the heaviest games: CPU and GPU run free until the phone body reaches 48 °C. Runs warmest, and charging while playing is slower.</string>

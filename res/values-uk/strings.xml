@@ -279,6 +279,9 @@
     <string name="expert_tcp">Керування перевантаженням TCP</string>
     <string name="expert_kernel">Стандарт ядра · зараз %1$s</string>
     <string name="expert_set">Задано %1$s · зараз %2$s</string>
+    <string name="expert_set_held">Встановіть %1$s · система обмежує її до %2$s</string>
+    <string name="expert_kprofiles_caps">Профіль ЦП (%1$s) може підтримувати ЦП повільніше цього максимуму.</string>
+    <string name="expert_keep_undone">Новий ліміт ніхто не підтверджував, тому попередній повернувся</string>
     <string name="expert_locked">Ця збірка не може це змінити</string>
     <string name="expert_failed">Ядро відхилило це значення</string>
     <string name="expert_reset">Скинути до значень ядра</string>

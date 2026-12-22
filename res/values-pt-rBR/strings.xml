@@ -277,6 +277,9 @@
     <string name="expert_tcp">Controle de congestionamento TCP</string>
     <string name="expert_kernel">Padrão do kernel · agora %1$s</string>
     <string name="expert_set">Definido como %1$s · agora %2$s</string>
+    <string name="expert_set_held">Definido como %1$s · o sistema limita-o a %2$s</string>
+    <string name="expert_kprofiles_caps">O perfil de CPU (%1$s) pode manter a CPU mais lenta que esse máximo.</string>
+    <string name="expert_keep_undone">Ninguém confirmou o novo limite, então o anterior está de volta</string>
     <string name="expert_locked">Esta build não pode alterar isso</string>
     <string name="expert_failed">O kernel recusou este valor</string>
     <string name="expert_reset">Redefinir para os padrões do kernel</string>

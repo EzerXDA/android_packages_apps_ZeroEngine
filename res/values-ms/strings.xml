@@ -273,6 +273,9 @@
     <string name="expert_tcp">Kawalan kesesakan TCP</string>
     <string name="expert_kernel">Lalai kernel · kini %1$s</string>
     <string name="expert_set">Ditetapkan ke %1$s · kini %2$s</string>
+    <string name="expert_set_held">Tetapkan kepada %1$s · sistem mengehadkannya kepada %2$s</string>
+    <string name="expert_kprofiles_caps">Profil CPU (%1$s) boleh memastikan CPU lebih perlahan daripada maksimum ini.</string>
+    <string name="expert_keep_undone">Tiada siapa yang mengesahkan had baharu, jadi had sebelumnya sudah kembali</string>
     <string name="expert_locked">Binaan ini tidak boleh menukarnya</string>
     <string name="expert_failed">Kernel menolak nilai ini</string>
     <string name="expert_reset">Tetapkan semula kepada lalai kernel</string>

@@ -283,6 +283,9 @@
     <string name="expert_tcp">التحكم في ازدحام TCP</string>
     <string name="expert_kernel">افتراضي النواة · الآن %1$s</string>
     <string name="expert_set">مضبوط على %1$s · الآن %2$s</string>
+    <string name="expert_set_held">اضبط على %1$s · يحده النظام إلى %2$s</string>
+    <string name="expert_kprofiles_caps">يمكن لملف تعريف وحدة المعالجة المركزية (%1$s) أن يبقي وحدة المعالجة المركزية أبطأ من هذا الحد الأقصى.</string>
+    <string name="expert_keep_undone">ولم يؤكد أحد الحد الجديد، لذا فقد عاد الحد السابق</string>
     <string name="expert_locked">لا يمكن لهذا الإصدار تغييره</string>
     <string name="expert_failed">رفضت النواة هذه القيمة</string>
     <string name="expert_reset">إعادة إلى افتراضيات النواة</string>

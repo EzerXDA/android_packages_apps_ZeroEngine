@@ -275,6 +275,9 @@
     <string name="expert_tcp">TCP-congestiebeheer</string>
     <string name="expert_kernel">Kernelstandaard · nu %1$s</string>
     <string name="expert_set">Ingesteld op %1$s · nu %2$s</string>
+    <string name="expert_set_held">Ingesteld op %1$s · het systeem beperkt dit tot %2$s</string>
+    <string name="expert_kprofiles_caps">Het CPU-profiel (%1$s) kan de CPU langzamer houden dan dit maximum.</string>
+    <string name="expert_keep_undone">Niemand heeft de nieuwe limiet bevestigd, dus de vorige is terug</string>
     <string name="expert_locked">Deze build kan dit niet wijzigen</string>
     <string name="expert_failed">De kernel weigerde deze waarde</string>
     <string name="expert_reset">Terugzetten naar kernelstandaard</string>

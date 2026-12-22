@@ -277,6 +277,9 @@
     <string name="expert_tcp">Contrôle de congestion TCP</string>
     <string name="expert_kernel">Valeur du noyau · actuellement %1$s</string>
     <string name="expert_set">Réglé sur %1$s · actuellement %2$s</string>
+    <string name="expert_set_held">Réglé sur %1$s · le système le limite à %2$s</string>
+    <string name="expert_kprofiles_caps">Le profil CPU (%1$s) peut maintenir le CPU plus lent que ce maximum.</string>
+    <string name="expert_keep_undone">Personne n\'a confirmé la nouvelle limite, donc la précédente est de retour</string>
     <string name="expert_locked">Cette version ne peut pas le modifier</string>
     <string name="expert_failed">Le noyau a refusé cette valeur</string>
     <string name="expert_reset">Revenir aux valeurs du noyau</string>

@@ -279,6 +279,9 @@
     <string name="expert_tcp">Kontrola przeciążenia TCP</string>
     <string name="expert_kernel">Domyślna jądra · teraz %1$s</string>
     <string name="expert_set">Ustawiono %1$s · teraz %2$s</string>
+    <string name="expert_set_held">Ustaw na %1$s · system ogranicza ją do %2$s</string>
+    <string name="expert_kprofiles_caps">Profil procesora (%1$s) może sprawić, że procesor będzie wolniejszy niż to maksimum.</string>
+    <string name="expert_keep_undone">Nikt nie potwierdził nowego limitu, więc poprzedni wraca</string>
     <string name="expert_locked">Ta kompilacja nie może tego zmienić</string>
     <string name="expert_failed">Jądro odrzuciło tę wartość</string>
     <string name="expert_reset">Przywróć wartości jądra</string>

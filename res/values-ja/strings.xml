@@ -273,6 +273,9 @@
     <string name="expert_tcp">TCP 輻輳制御</string>
     <string name="expert_kernel">カーネルのデフォルト · 現在 %1$s</string>
     <string name="expert_set">%1$s に設定 · 現在 %2$s</string>
+    <string name="expert_set_held">%1$s に設定します。システムにより %2$s に制限されます。</string>
+    <string name="expert_kprofiles_caps">CPU プロファイル (%1$s) では、CPU の速度がこの最大値よりも遅くなる可能性があります。</string>
+    <string name="expert_keep_undone">誰も新しい制限を確認しなかったため、以前の制限が戻ってきました</string>
     <string name="expert_locked">このビルドでは変更できません</string>
     <string name="expert_failed">カーネルがこの値を拒否しました</string>
     <string name="expert_reset">カーネルのデフォルトに戻す</string>

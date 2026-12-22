@@ -273,6 +273,9 @@
     <string name="expert_tcp">TCP 拥塞控制</string>
     <string name="expert_kernel">内核默认 · 当前 %1$s</string>
     <string name="expert_set">设为 %1$s · 当前 %2$s</string>
+    <string name="expert_set_held">设置为 %1$s · 系统将其限制为 %2$s</string>
+    <string name="expert_kprofiles_caps">CPU 配置文件 (%1$s) 可以使 CPU 低于此最大值。</string>
+    <string name="expert_keep_undone">没有人确认新的限制，所以之前的限制又回来了</string>
     <string name="expert_locked">此版本无法更改</string>
     <string name="expert_failed">内核拒绝了此值</string>
     <string name="expert_reset">恢复内核默认值</string>

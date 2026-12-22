@@ -273,6 +273,9 @@
     <string name="expert_tcp">TCP 壅塞控制</string>
     <string name="expert_kernel">核心預設 · 目前 %1$s</string>
     <string name="expert_set">設為 %1$s · 目前 %2$s</string>
+    <string name="expert_set_held">設定為 %1$s · 系統將其限制為 %2$s</string>
+    <string name="expert_kprofiles_caps">CPU 設定檔 (%1$s) 可使 CPU 低於此最大值。</string>
+    <string name="expert_keep_undone">沒有人確認新的限制，所以之前的限制又回來了</string>
     <string name="expert_locked">此版本無法變更</string>
     <string name="expert_failed">核心拒絕了此數值</string>
     <string name="expert_reset">恢復核心預設值</string>

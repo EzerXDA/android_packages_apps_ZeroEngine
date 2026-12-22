@@ -275,6 +275,9 @@
     <string name="expert_tcp">Έλεγχος συμφόρησης TCP</string>
     <string name="expert_kernel">Προεπιλογή πυρήνα · τώρα %1$s</string>
     <string name="expert_set">Ορίστηκε σε %1$s · τώρα %2$s</string>
+    <string name="expert_set_held">Ρύθμιση στα %1$s · το σύστημα την περιορίζει στα %2$s</string>
+    <string name="expert_kprofiles_caps">Το προφίλ CPU (%1$s) μπορεί να κρατήσει την CPU πιο αργή από αυτό το μέγιστο.</string>
+    <string name="expert_keep_undone">Κανείς δεν επιβεβαίωσε το νέο όριο, επομένως το προηγούμενο επέστρεψε</string>
     <string name="expert_locked">Αυτή η έκδοση δεν μπορεί να το αλλάξει</string>
     <string name="expert_failed">Ο πυρήνας απέρριψε αυτή την τιμή</string>
     <string name="expert_reset">Επαναφορά στις προεπιλογές πυρήνα</string>

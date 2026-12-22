@@ -275,6 +275,9 @@
     <string name="expert_tcp">TCP congestion control</string>
     <string name="expert_kernel">Default ng kernel · ngayon %1$s</string>
     <string name="expert_set">Nakatakda sa %1$s · ngayon %2$s</string>
+    <string name="expert_set_held">Itakda sa %1$s · nililimitahan ito ng system sa %2$s</string>
+    <string name="expert_kprofiles_caps">Ang CPU profile na (%1$s) ay maaaring panatilihing mas mabagal ang CPU kaysa sa maximum na ito.</string>
+    <string name="expert_keep_undone">Walang nagkumpirma ng bagong limitasyon, kaya bumalik ang nauna</string>
     <string name="expert_locked">Hindi ito mababago ng build na ito</string>
     <string name="expert_failed">Tinanggihan ng kernel ang halagang ito</string>
     <string name="expert_reset">I-reset sa default ng kernel</string>

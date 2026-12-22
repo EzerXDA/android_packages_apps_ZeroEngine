@@ -273,6 +273,9 @@
     <string name="expert_tcp">การควบคุมความแออัด TCP</string>
     <string name="expert_kernel">ค่าเริ่มต้นเคอร์เนล · ตอนนี้ %1$s</string>
     <string name="expert_set">ตั้งเป็น %1$s · ตอนนี้ %2$s</string>
+    <string name="expert_set_held">ตั้งค่าเป็น %1$s · ระบบจำกัดไว้ที่ %2$s</string>
+    <string name="expert_kprofiles_caps">โปรไฟล์ CPU (%1$s) สามารถทำให้ CPU ช้ากว่าค่าสูงสุดนี้ได้</string>
+    <string name="expert_keep_undone">ไม่มีใครยืนยันขีดจำกัดใหม่ ดังนั้นขีดจำกัดก่อนหน้าจึงกลับมา</string>
     <string name="expert_locked">บิลด์นี้เปลี่ยนค่านี้ไม่ได้</string>
     <string name="expert_failed">เคอร์เนลปฏิเสธค่านี้</string>
     <string name="expert_reset">รีเซ็ตเป็นค่าเริ่มต้นของเคอร์เนล</string>

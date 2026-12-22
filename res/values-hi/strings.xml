@@ -275,6 +275,9 @@
     <string name="expert_tcp">TCP कंजेशन कंट्रोल</string>
     <string name="expert_kernel">कर्नेल डिफ़ॉल्ट · अभी %1$s</string>
     <string name="expert_set">%1$s पर सेट · अभी %2$s</string>
+    <string name="expert_set_held">%1$s पर सेट करें · सिस्टम इसे %2$s तक सीमित करता है</string>
+    <string name="expert_kprofiles_caps">सीपीयू प्रोफाइल (%1$s) सीपीयू को इस अधिकतम से धीमा रख सकता है।</string>
+    <string name="expert_keep_undone">किसी ने भी नई सीमा की पुष्टि नहीं की है, इसलिए पिछली सीमा वापस आ गई है</string>
     <string name="expert_locked">यह बिल्ड इसे बदल नहीं सकता</string>
     <string name="expert_failed">कर्नेल ने यह वैल्यू ठुकरा दी</string>
     <string name="expert_reset">कर्नेल डिफ़ॉल्ट पर रीसेट करें</string>

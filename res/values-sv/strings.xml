@@ -275,6 +275,9 @@
     <string name="expert_tcp">TCP-överbelastningskontroll</string>
     <string name="expert_kernel">Kärnans standard · nu %1$s</string>
     <string name="expert_set">Satt till %1$s · nu %2$s</string>
+    <string name="expert_set_held">Inställd på %1$s · systemet begränsar den till %2$s</string>
+    <string name="expert_kprofiles_caps">CPU-profilen (%1$s) kan hålla processorn långsammare än detta maximum.</string>
+    <string name="expert_keep_undone">Ingen bekräftade den nya gränsen, så den tidigare är tillbaka</string>
     <string name="expert_locked">Den här versionen kan inte ändra det</string>
     <string name="expert_failed">Kärnan avvisade det här värdet</string>
     <string name="expert_reset">Återställ till kärnans standard</string>

@@ -275,6 +275,9 @@
     <string name="expert_tcp">TCP torlódásvezérlés</string>
     <string name="expert_kernel">Kernel alapértelmezése · most %1$s</string>
     <string name="expert_set">Beállítva: %1$s · most %2$s</string>
+    <string name="expert_set_held">%1$s-re állítva · a rendszer %2$s-re korlátozza</string>
+    <string name="expert_kprofiles_caps">A CPU-profil (%1$s) ennél a maximumnál lassabban tudja tartani a CPU-t.</string>
+    <string name="expert_keep_undone">Senki nem erősítette meg az új limitet, így visszatért az előző</string>
     <string name="expert_locked">Ez a build nem tudja módosítani</string>
     <string name="expert_failed">A kernel elutasította ezt az értéket</string>
     <string name="expert_reset">Kernel alapértékeinek visszaállítása</string>

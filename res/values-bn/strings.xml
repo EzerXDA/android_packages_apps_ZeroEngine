@@ -275,6 +275,9 @@
     <string name="expert_tcp">TCP কনজেশন নিয়ন্ত্রণ</string>
     <string name="expert_kernel">কার্নেল ডিফল্ট · এখন %1$s</string>
     <string name="expert_set">%1$s-এ সেট · এখন %2$s</string>
+    <string name="expert_set_held">%1$s এ সেট করুন · সিস্টেম এটিকে %2$s এ সীমাবদ্ধ করে</string>
+    <string name="expert_kprofiles_caps">CPU প্রোফাইল (%1$s) CPU কে এই সর্বোচ্চের চেয়ে ধীর রাখতে পারে।</string>
+    <string name="expert_keep_undone">কেউ নতুন সীমা নিশ্চিত করেনি, তাই আগেরটি ফিরে এসেছে</string>
     <string name="expert_locked">এই বিল্ড এটি বদলাতে পারে না</string>
     <string name="expert_failed">কার্নেল এই মান প্রত্যাখ্যান করেছে</string>
     <string name="expert_reset">কার্নেল ডিফল্টে ফেরান</string>

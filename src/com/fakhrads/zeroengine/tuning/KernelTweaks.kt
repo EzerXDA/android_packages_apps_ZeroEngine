@@ -27,6 +27,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  *
  * These are limits next to the others, not replacements: thermal, the power HAL (msm_performance,
  * kgsl min_clock_mhz) and KProfiles keep their own requests, and the kernel uses the tightest one.
+ * cpufreq takes a new limit over from a work item, so a node read right after a write can still
+ * have the old one.
  * KProfiles caps inside the walt governor, so another governor also drops those caps.
  *
  * A choice holds until reboot. With "apply at boot" it is written again on every boot, otherwise
@@ -64,6 +66,8 @@ object KernelTweaks {
     private const val KEY_GUARD_TRIPPED = "kt_guard_tripped"
     // The thermal mode Full range replaced with Bypass, put back when Full range is turned off
     private const val KEY_THERMAL_BEFORE = "kt_thermal_before"
+    // The boot in which a perf lock was last taken: only then it is taken again, see resumeHolds()
+    private const val KEY_HOLDS_BOOT = "kt_holds_boot"
     private const val BOOT_GUARD_MS = 120_000L
     // The value a knob had before Expert mode first changed it, for the reset
     private const val ORIG_PREFIX = "kt_orig_"
@@ -71,9 +75,14 @@ object KernelTweaks {
     private const val CPUFREQ = "/sys/devices/system/cpu/cpufreq"
     private const val GPU_DEVFREQ = "/sys/class/kgsl/kgsl-3d0/devfreq"
     // The POCO F7 has no kgsl devfreq class: the GPU takes its limits as clock levels in MHz instead, and a
-    // level has to be one of the power levels exactly. min_clock_mhz is the node the power HAL
-    // already writes while SurfaceFlinger blurs, max_clock_mhz the ceiling next to it.
+    // level has to be one of the power levels exactly. Neither MHz node is Expert mode's own: perfd
+    // writes min_clock_mhz (see GpuFloor), and max_clock_mhz is kgsl's thermal limit, which
+    // mi_thermald and the thermal core replace. max_pwrlevel is a ceiling next to that one.
     private const val GPU_CLOCK = "/sys/class/kgsl/kgsl-3d0"
+    private const val GPU_MAX_LEVEL = "$GPU_CLOCK/max_pwrlevel"
+    // A ceiling cannot go under a floor perfd holds at that moment: tried again until its boost ends
+    private const val GPU_MAX_TRIES = 5
+    private const val GPU_MAX_RETRY_MS = 250L
     private const val GPU_LEVELS_HZ = "$GPU_CLOCK/gpu_available_frequencies"
     /**
      * The queue of the block device Expert mode tunes: storage.block in device.json, else the first
@@ -90,6 +99,9 @@ object KernelTweaks {
     private const val TCP_AVAILABLE = "/proc/sys/net/ipv4/tcp_available_congestion_control"
     private const val TCP_CURRENT = "/proc/sys/net/ipv4/tcp_congestion_control"
     private const val PROP_TCP = "sys.zeroengine.tcp_cc"
+
+    private const val KHZ = 1_000L
+    private const val MHZ = 1_000_000L
 
     val READ_AHEAD_KB = listOf("128", "256", "512", "1024", "2048")
 
@@ -144,6 +156,14 @@ object KernelTweaks {
         /** For a knob that goes through a HAL instead of a node: the write and whether it works. */
         private val halWrite: ((String) -> Boolean)? = null,
         private val halAvailable: (() -> Boolean)? = null,
+        /** Read instead of [readPath], for a limit that is made of more than one node. */
+        private val readNow: (() -> String?)? = null,
+        /** How many Hz one unit of a frequency choice is (kHz for cpufreq, MHz for kgsl levels). */
+        val unitHz: Long = 1,
+        /** The clock this limit is for, as it runs now, in Hz. */
+        private val clockNow: (() -> Long?)? = null,
+        /** Held by this process (a perf lock) and not by the kernel, so it ends with the process. */
+        internal val heldHere: Boolean = false,
     ) {
         /** Inside the safe limits: what may be applied at boot and outside Full range. */
         fun isSafe(value: String): Boolean = safe(value) && !isPinning(value)
@@ -152,9 +172,13 @@ object KernelTweaks {
         fun isPinning(value: String): Boolean = kind == Kind.GOVERNOR && value in PINNING_GOVERNORS
 
         /** What the kernel reports now (for limits, that already includes the other requests). */
-        fun current(): String? = readPath?.let(::read)?.let(parse)
+        fun current(): String? =
+            if (readNow != null) readNow.invoke() else readPath?.let(::read)?.let(parse)
 
-        val readable: Boolean get() = readPath != null
+        val readable: Boolean get() = readPath != null || readNow != null
+
+        /** What the CPU cluster or GPU runs at now, in Hz; null for every other knob. */
+        fun clockHz(): Long? = clockNow?.invoke()
 
         fun writable(): Boolean =
             when {
@@ -187,7 +211,8 @@ object KernelTweaks {
         listOf(
             Knob("sched_boost", Group.SCHEDULER, Kind.SCHED_BOOST, null, listOf("0", "1"), { true },
                 null, null, { it.trim() }, "0",
-                halWrite = { SchedBoost.set(it == "1") }, halAvailable = SchedBoost::isSupported)
+                halWrite = { SchedBoost.set(it == "1") }, halAvailable = SchedBoost::isSupported,
+                heldHere = true)
         )
 
     private fun cpuKnobs(): List<Knob> {
@@ -209,13 +234,14 @@ object KernelTweaks {
             val min = read("$dir/cpuinfo_min_freq")?.trim()
             val max = read("$dir/cpuinfo_max_freq")?.trim()
             val top = freqs.mapNotNull { it.toLongOrNull() }.maxOrNull() ?: max?.toLongOrNull()
+            val clock = { read("$dir/scaling_cur_freq")?.trim()?.toLongOrNull()?.times(KHZ) }
             listOfNotNull(
                 knob("${id}_governor", Group.CPU, Kind.GOVERNOR, cpus, governors,
                     "$dir/scaling_governor", null),
                 knob("${id}_min", Group.CPU, Kind.MIN_FREQ, cpus, freqs, "$dir/scaling_min_freq", min,
-                    atMost(minFreqAtMost(first, top))),
+                    atMost(minFreqAtMost(first, top)), KHZ),
                 knob("${id}_max", Group.CPU, Kind.MAX_FREQ, cpus, freqs, "$dir/scaling_max_freq", max,
-                    atLeast(maxFreqAtLeast(first, top))),
+                    atLeast(maxFreqAtLeast(first, top)), KHZ, clock),
             )
         }
     }
@@ -232,30 +258,69 @@ object KernelTweaks {
             knob("gpu_min", Group.GPU, Kind.MIN_FREQ, null, freqs, "$GPU_DEVFREQ/min_freq", "0",
                 atMost(floorHz)),
             knob("gpu_max", Group.GPU, Kind.MAX_FREQ, null, freqs, "$GPU_DEVFREQ/max_freq", "0",
-                atLeast(floorHz)),
+                atLeast(floorHz), clockNow = ::gpuClockHz),
         )
     }
 
+    private fun gpuClockHz(): Long? = read("$GPU_CLOCK/gpuclk")?.trim()?.toLongOrNull()
+
     /**
      * The GPU limits for a GPU without a devfreq class, which is what onyx has: the levels come from
-     * gpu_available_frequencies in Hz and are written as whole MHz, because min_clock_mhz and
-     * max_clock_mhz only accept a level that exists in the current speed bin.
+     * gpu_available_frequencies in Hz, highest first, and are offered as whole MHz, because the MHz
+     * nodes only accept a level that exists in the current speed bin.
      */
     private fun gpuClockKnobs(): List<Knob> {
-        val levels =
-            words(read(GPU_LEVELS_HZ)).mapNotNull { it.toLongOrNull() }.sorted().map {
-                (it / 1_000_000).toString()
-            }.distinct()
+        // The position is kgsl's power level: 0 is the highest clock
+        val table = words(read(GPU_LEVELS_HZ)).mapNotNull { it.toLongOrNull()?.div(MHZ) }
+        val levels = table.distinct().sorted().map { it.toString() }
         if (levels.isEmpty()) return emptyList()
-        val floorMhz = gpuFloorMhz(levels.mapNotNull { it.toLongOrNull() })
-        return listOfNotNull(
-            knob("gpu_min", Group.GPU, Kind.MIN_FREQ, null, levels, "$GPU_CLOCK/min_clock_mhz", null,
-                atMost(floorMhz)),
-            knob("gpu_max", Group.GPU, Kind.MAX_FREQ, null, levels, "$GPU_CLOCK/max_clock_mhz",
-                // Not the value it had: reading it gives the thermal limit of that moment
-                levels.last(),
-                atLeast(floorMhz)),
-        )
+        val floorMhz = gpuFloorMhz(table)
+        val lowest = levels.first()
+        val min =
+            if (GpuFloor.isSupported()) {
+                Knob("gpu_min", Group.GPU, Kind.MIN_FREQ, null, levels, atMost(floorMhz),
+                    "$GPU_CLOCK/min_clock_mhz", null, { it.trim() }, lowest,
+                    halWrite = { GpuFloor.set(if (it == lowest) null else it.toInt()) },
+                    halAvailable = { true }, unitHz = MHZ, heldHere = true)
+            } else {
+                knob("gpu_min", Group.GPU, Kind.MIN_FREQ, null, levels, "$GPU_CLOCK/min_clock_mhz",
+                    null, atMost(floorMhz), MHZ)
+            }
+        val max =
+            if (runCatching { File(GPU_MAX_LEVEL).canWrite() }.getOrDefault(false)) {
+                Knob("gpu_max", Group.GPU, Kind.MAX_FREQ, null, levels, atLeast(floorMhz),
+                    null, null, { it.trim() }, levels.last(),
+                    halWrite = { writeGpuCeiling(table.indexOf(it.toLong())) },
+                    halAvailable = { true }, readNow = { gpuCeilingMhz(table)?.toString() },
+                    unitHz = MHZ, clockNow = ::gpuClockHz)
+            } else {
+                knob("gpu_max", Group.GPU, Kind.MAX_FREQ, null, levels, "$GPU_CLOCK/max_clock_mhz",
+                    // Not the value it had: reading it gives the thermal limit of that moment
+                    levels.last(), atLeast(floorMhz), MHZ, ::gpuClockHz)
+            }
+        return listOfNotNull(min, max)
+    }
+
+    /** The tightest of the GPU's ceilings now: Expert mode's (max_pwrlevel) and the thermal one. */
+    private fun gpuCeilingMhz(table: List<Long>): Long? =
+        listOfNotNull(
+            read(GPU_MAX_LEVEL)?.trim()?.toIntOrNull()?.let(table::getOrNull),
+            read("$GPU_CLOCK/max_clock_mhz")?.trim()?.toLongOrNull(),
+        ).minOrNull()
+
+    /**
+     * kgsl quietly raises a ceiling to the floor of that moment, so a boost perfd holds while the
+     * finger is still on the dialog would leave it too high: what the node took is checked.
+     */
+    private fun writeGpuCeiling(level: Int): Boolean {
+        if (level < 0) return false
+        repeat(GPU_MAX_TRIES) { attempt ->
+            if (attempt > 0) Thread.sleep(GPU_MAX_RETRY_MS)
+            if (!writeFile(GPU_MAX_LEVEL, level.toString())) return false
+            if (read(GPU_MAX_LEVEL)?.trim() == level.toString()) return true
+        }
+        Log.w(TAG, "$GPU_MAX_LEVEL stays at ${read(GPU_MAX_LEVEL)?.trim()} instead of $level")
+        return false
     }
 
     private fun storageKnobs(): List<Knob> {
@@ -289,11 +354,14 @@ object KernelTweaks {
         path: String,
         reset: String?,
         safe: (String) -> Boolean = { true },
+        unitHz: Long = 1,
+        clockNow: (() -> Long?)? = null,
     ): Knob? {
         // A governor list of one has nothing to choose
         val least = if (kind == Kind.GOVERNOR) 2 else 1
         if (choices.size < least || read(path) == null) return null
-        return Knob(key, group, kind, cpus, choices, safe, path, path, { it.trim() }, reset)
+        return Knob(key, group, kind, cpus, choices, safe, path, path, { it.trim() }, reset,
+            unitHz = unitHz, clockNow = clockNow)
     }
 
     private fun atMost(limit: Long): (String) -> Boolean = { (it.toLongOrNull() ?: Long.MAX_VALUE) <= limit }
@@ -405,7 +473,20 @@ object KernelTweaks {
         val ok = knob.write(value)
         Log.i(TAG, "${knob.key} = $value" + if (ok) "" else " failed")
         if (ok) prefs.edit().putString(KEY_PREFIX + knob.key, value).apply()
+        if (ok && knob.heldHere) prefs.edit().putInt(KEY_HOLDS_BOOT, bootCount(context)).apply()
         return ok
+    }
+
+    /**
+     * Takes the perf locks again that a ZeroEngine that died in this boot held: unlike a node, they
+     * end with the process. Off the main thread.
+     */
+    fun resumeHolds(context: Context) {
+        if (prefs(context).getInt(KEY_HOLDS_BOOT, -1) != bootCount(context)) return
+        knobs().filter { it.heldHere }.forEach { knob ->
+            val value = chosen(context, knob) ?: return@forEach
+            if (!knob.write(value)) Log.w(TAG, "Cannot hold ${knob.key} = $value again")
+        }
     }
 
     /**
@@ -483,6 +564,7 @@ object KernelTweaks {
                 // Pinning governors and Full range values hold for one boot
                 !knob.isSafe(value) -> prefs.edit().remove(KEY_PREFIX + knob.key).commit()
                 !knob.write(value) -> Log.w(TAG, "Cannot restore ${knob.key} = $value")
+                knob.heldHere -> prefs.edit().putInt(KEY_HOLDS_BOOT, bootCount(context)).commit()
             }
         }
         Log.i(TAG, "Restored the saved knobs")

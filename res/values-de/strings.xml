@@ -275,6 +275,9 @@
     <string name="expert_tcp">TCP-Überlastregelung</string>
     <string name="expert_kernel">Kernel-Standard · jetzt %1$s</string>
     <string name="expert_set">Auf %1$s gesetzt · jetzt %2$s</string>
+    <string name="expert_set_held">Auf %1$s eingestellt · Das System begrenzt es auf %2$s</string>
+    <string name="expert_kprofiles_caps">Das CPU-Profil (%1$s) kann die CPU langsamer als dieses Maximum halten.</string>
+    <string name="expert_keep_undone">Niemand hat das neue Limit bestätigt, daher ist das vorherige wieder da</string>
     <string name="expert_locked">Dieser Build kann das nicht ändern</string>
     <string name="expert_failed">Der Kernel hat diesen Wert abgelehnt</string>
     <string name="expert_reset">Auf Kernel-Standard zurücksetzen</string>

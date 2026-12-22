@@ -279,6 +279,9 @@
     <string name="expert_tcp">Řízení zahlcení TCP</string>
     <string name="expert_kernel">Výchozí jádra · nyní %1$s</string>
     <string name="expert_set">Nastaveno na %1$s · nyní %2$s</string>
+    <string name="expert_set_held">Nastavte na %1$s · systém jej omezí na %2$s</string>
+    <string name="expert_kprofiles_caps">Profil CPU (%1$s) může udržet CPU pomalejší než toto maximum.</string>
+    <string name="expert_keep_undone">Nový limit nikdo nepotvrdil, takže je zpět ten předchozí</string>
     <string name="expert_locked">Toto sestavení to nemůže změnit</string>
     <string name="expert_failed">Jádro tuto hodnotu odmítlo</string>
     <string name="expert_reset">Obnovit výchozí hodnoty jádra</string>

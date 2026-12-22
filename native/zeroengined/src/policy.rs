@@ -18,8 +18,14 @@ const MAX_VALUE: usize = 64;
 const CPUFREQ: &str = "/sys/devices/system/cpu/cpufreq/";
 const CPUFREQ_KNOBS: [&str; 3] = ["scaling_governor", "scaling_min_freq", "scaling_max_freq"];
 const KGSL: &str = "/sys/class/kgsl/kgsl-3d0/";
-const KGSL_KNOBS: [&str; 5] =
-    ["min_clock_mhz", "max_clock_mhz", "devfreq/governor", "devfreq/min_freq", "devfreq/max_freq"];
+const KGSL_KNOBS: [&str; 6] = [
+    "min_clock_mhz",
+    "max_clock_mhz",
+    "max_pwrlevel",
+    "devfreq/governor",
+    "devfreq/min_freq",
+    "devfreq/max_freq",
+];
 const KPROFILES: [&str; 2] = ["/sys/kernel/kprofiles/kp_mode", "/sys/kernel/kprofiles/frame_boost"];
 const TOUCH_KNOBS: [&str; 3] = ["touch_filters", "game_mode", "bump_sample_rate"];
 const TOUCH_DIR: &str = "/sys/class/touch/touch_dev";
@@ -147,6 +153,7 @@ mod tests {
         assert_eq!(p.node("/sys/kernel/kprofiles/kp_mode"), Some(Node::KProfiles));
         assert_eq!(p.node("/sys/devices/system/cpu/cpufreq/policy7/scaling_max_freq"), Some(Node::Cpu));
         assert_eq!(p.node("/sys/class/kgsl/kgsl-3d0/max_clock_mhz"), Some(Node::Gpu));
+        assert_eq!(p.node("/sys/class/kgsl/kgsl-3d0/max_pwrlevel"), Some(Node::Gpu));
         assert_eq!(p.node("/sys/block/sda/queue/read_ahead_kb"), Some(Node::Storage));
         assert_eq!(p.node("/sys/block/nvme0n1/queue/scheduler"), Some(Node::Storage));
         assert_eq!(p.node("/sys/class/touch/touch_dev/game_mode"), Some(Node::Touch));

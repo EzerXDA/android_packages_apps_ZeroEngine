@@ -273,6 +273,9 @@
     <string name="expert_tcp">Kiểm soát tắc nghẽn TCP</string>
     <string name="expert_kernel">Mặc định kernel · hiện %1$s</string>
     <string name="expert_set">Đặt %1$s · hiện %2$s</string>
+    <string name="expert_set_held">Đặt thành %1$s · hệ thống giới hạn ở %2$s</string>
+    <string name="expert_kprofiles_caps">Cấu hình CPU (%1$s) có thể khiến CPU chậm hơn mức tối đa này.</string>
+    <string name="expert_keep_undone">Không ai xác nhận giới hạn mới nên giới hạn trước đó đã quay trở lại</string>
     <string name="expert_locked">Bản dựng này không đổi được</string>
     <string name="expert_failed">Kernel đã từ chối giá trị này</string>
     <string name="expert_reset">Đặt lại về mặc định kernel</string>

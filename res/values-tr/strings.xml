@@ -275,6 +275,9 @@
     <string name="expert_tcp">TCP tıkanıklık kontrolü</string>
     <string name="expert_kernel">Çekirdek varsayılanı · şu an %1$s</string>
     <string name="expert_set">%1$s olarak ayarlı · şu an %2$s</string>
+    <string name="expert_set_held">%1$s\'e ayarlandı · sistem bunu %2$s ile sınırlandırıyor</string>
+    <string name="expert_kprofiles_caps">(%1$s) CPU profili CPU\'yu bu maksimum değerden daha yavaş tutabilir.</string>
+    <string name="expert_keep_undone">Kimse yeni sınırı onaylamadı, dolayısıyla önceki sınır geri döndü</string>
     <string name="expert_locked">Bu sürüm bunu değiştiremez</string>
     <string name="expert_failed">Çekirdek bu değeri reddetti</string>
     <string name="expert_reset">Çekirdek varsayılanlarına sıfırla</string>

@@ -142,16 +142,20 @@ object RomPlatform {
      * WALT sched_boost through perfd: a BoostFramework perf lock on resource 0x40C00000, perfd's
      * sched_boost node (/proc/sys/walt/sched_boost). perfd weighs it against its own launch and
      * scroll boosts, as libperfmgr did with ZEROENGINE_SCHED_BOOST. A perf lock ends after its
-     * duration, so SchedBoost renews a held one; the same BoostFramework object passes perfd its
+     * duration, so PerfHold renews a held one; the same BoostFramework object passes perfd its
      * earlier handle, so a renewal replaces the lock instead of adding one.
      */
     private const val PERF_SCHED_BOOST = 0x40C00000
     private const val PERF_HAL = "vendor.qti.hardware.perf2.IPerf/default"
     private const val PROP_BOOST_FRAMEWORK_SUPPORTED = "ro.zeroone.boost_framework.supported"
+    // The GPU floor in MHz, perfd's kgsl min_clock_mhz node: the resource its own boosts use
+    private const val PERF_GPU_MIN_MHZ = 0x4280C000
     private var perfLock: BoostFramework? = null
+    // One BoostFramework object holds one lock
+    private var gpuFloorLock: BoostFramework? = null
 
     /** Whether perfd runs and the framework sends it BoostFramework's requests. */
-    fun perfSchedBoostSupported(): Boolean =
+    fun perfLocksSupported(): Boolean =
         runCatching {
             val res = Resources.getSystem()
             val id = res.getIdentifier("config_supportsBoostFramework", "bool", "android")
@@ -176,4 +180,21 @@ object RomPlatform {
         }
             .onFailure { Log.e(TAG, "perf lock on sched_boost ($on) failed", it) }
             .getOrDefault(false)
+
+    /** Holds the GPU at [mhz] or above for [durationMs]; again before it ends to keep it. */
+    @Synchronized
+    fun perfGpuFloor(mhz: Int, durationMs: Int): Boolean =
+        runCatching {
+            val lock = gpuFloorLock ?: BoostFramework().also { gpuFloorLock = it }
+            lock.perfLockAcquire(durationMs, PERF_GPU_MIN_MHZ, mhz) > 0
+        }
+            .onFailure { Log.e(TAG, "perf lock on the GPU floor ($mhz MHz) failed", it) }
+            .getOrDefault(false)
+
+    /** Drops the floor [perfGpuFloor] holds. */
+    @Synchronized
+    fun perfGpuFloorRelease(): Boolean =
+        runCatching { gpuFloorLock?.perfLockRelease() }
+            .onFailure { Log.e(TAG, "Cannot drop the GPU floor", it) }
+            .isSuccess
 }

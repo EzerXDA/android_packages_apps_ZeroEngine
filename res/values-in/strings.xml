@@ -268,6 +268,9 @@
     <string name="expert_tcp">TCP congestion control</string>
     <string name="expert_kernel">Bawaan kernel · sekarang %1$s</string>
     <string name="expert_set">Diatur ke %1$s · sekarang %2$s</string>
+    <string name="expert_set_held">Diatur ke %1$s · sistem membatasinya hingga %2$s</string>
+    <string name="expert_kprofiles_caps">Profil CPU (%1$s) dapat menjaga CPU lebih lambat dari maksimum ini.</string>
+    <string name="expert_keep_undone">Tidak ada yang mengkonfirmasi batasan baru, jadi batasan sebelumnya kembali</string>
     <string name="expert_locked">Build ini tidak bisa mengubahnya</string>
     <string name="expert_failed">Kernel menolak nilai ini</string>
     <string name="expert_reset">Kembalikan ke bawaan kernel</string>

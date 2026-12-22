@@ -279,6 +279,9 @@
     <string name="expert_tcp">Управление перегрузкой TCP</string>
     <string name="expert_kernel">По умолчанию ядра · сейчас %1$s</string>
     <string name="expert_set">Задано %1$s · сейчас %2$s</string>
+    <string name="expert_set_held">Установите частоту %1$s · система ограничивает ее до %2$s.</string>
+    <string name="expert_kprofiles_caps">Профиль ЦП (%1$s) может поддерживать скорость ЦП ниже этого максимума.</string>
+    <string name="expert_keep_undone">Новый лимит никто не подтвердил, поэтому вернулся предыдущий</string>
     <string name="expert_locked">Эта сборка не может это изменить</string>
     <string name="expert_failed">Ядро отклонило это значение</string>
     <string name="expert_reset">Сбросить к значениям ядра</string>

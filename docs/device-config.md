@@ -120,6 +120,10 @@ The range Expert mode offers, so a limit that makes the device unusable cannot b
 - `gpu_floor_mhz`: no GPU maximum below it and no GPU minimum above it. Use the floor the power
   HAL holds while SurfaceFlinger blurs, if the device has one.
 
+On a GPU without a devfreq class, hand `/sys/class/kgsl/kgsl-3d0/max_pwrlevel` to the system user in
+the device's init: without it the GPU maximum goes to `max_clock_mhz`, kgsl's thermal limit, and the
+thermal daemon overwrites it.
+
 ### storage
 
 `block`: the disk under `/sys/block` whose scheduler and read-ahead Expert mode sets. Expert mode

@@ -51,6 +51,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.fakhrads.zeroengine.R
 import com.fakhrads.zeroengine.engine.EnginePrefs
 import com.fakhrads.zeroengine.kprofiles.KProfiles
@@ -87,7 +90,15 @@ import kotlinx.coroutines.withContext
 
 /** Seconds a new CPU or GPU frequency limit waits to be kept before it is undone. */
 private const val KEEP_SECONDS = 15
+/** How often the limits and clocks on the screen are read again: thermal and the boosts move them. */
+private const val REFRESH_MS = 1_000L
+/** cpufreq takes a new limit over from a work item: reading it back waits this long after a write. */
+private const val SETTLE_MS = 100L
 private val TIMED_KINDS = setOf(Kind.MIN_FREQ, Kind.MAX_FREQ)
+
+/** KProfiles modes whose caps the walt governor applies under the maximums below. */
+private val CAPPING_KPROFILES =
+    setOf(KProfiles.MODE_COOL_BATTERY, KProfiles.MODE_BATTERY, KProfiles.MODE_BALANCED)
 
 /** What the kernel has now and what Expert mode chose, read off the main thread. */
 private data class KnobState(val knob: Knob, val current: String?, val chosen: String?, val writable: Boolean)
@@ -117,6 +128,8 @@ fun ExpertScreen(onBack: () -> Unit) {
 
     var round by remember { mutableIntStateOf(0) }
     var states by remember { mutableStateOf<List<KnobState>>(emptyList()) }
+    // The clock each card's limits are for, by knob key, in Hz
+    var clocks by remember { mutableStateOf<Map<String, Long>>(emptyMap()) }
     var applyAtBoot by remember { mutableStateOf(KernelTweaks.applyAtBoot(context)) }
     var guardTripped by remember { mutableStateOf(KernelTweaks.guardTripped(context)) }
     var fullRange by remember { mutableStateOf(false) }
@@ -132,20 +145,28 @@ fun ExpertScreen(onBack: () -> Unit) {
     var keeping by remember { mutableStateOf<Pair<Knob, String?>?>(null) }
     var keepSeconds by remember { mutableIntStateOf(KEEP_SECONDS) }
     val failed = stringResource(R.string.expert_failed)
+    val notKept = stringResource(R.string.expert_keep_undone)
+    val owner = LocalLifecycleOwner.current
 
-    LaunchedEffect(round, thermalMode) {
-        withContext(Dispatchers.IO) {
-            val read = KernelTweaks.knobs().map {
-                val chosen = KernelTweaks.chosen(context, it)
-                val current = if (it.readable) it.current() else chosen ?: it.reset
-                KnobState(it, current, chosen, it.writable())
+    LaunchedEffect(round, thermalMode, owner) {
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            val knobs = withContext(Dispatchers.IO) {
+                if (round > 0) delay(SETTLE_MS)
+                KernelTweaks.knobs().map { it to it.writable() }
             }
-            val full = KernelTweaks.fullRange(context)
-            val boot = KernelTweaks.applyAtBoot(context)
-            withContext(Dispatchers.Main) {
+            while (true) {
+                val (read, running) = withContext(Dispatchers.IO) {
+                    knobs.map { (knob, writable) ->
+                        val chosen = KernelTweaks.chosen(context, knob)
+                        val current = if (knob.readable) knob.current() else chosen ?: knob.reset
+                        KnobState(knob, current, chosen, writable)
+                    } to knobs.mapNotNull { (knob, _) -> knob.clockHz()?.let { knob.key to it } }.toMap()
+                }
                 states = read
-                fullRange = full
-                applyAtBoot = boot
+                clocks = running
+                fullRange = KernelTweaks.fullRange(context)
+                applyAtBoot = KernelTweaks.applyAtBoot(context)
+                delay(REFRESH_MS)
             }
         }
     }
@@ -177,7 +198,11 @@ fun ExpertScreen(onBack: () -> Unit) {
             delay(1000)
             keepSeconds--
         }
-        if (keeping === pending) undo(pending.first, pending.second)
+        if (keeping === pending) {
+            undo(pending.first, pending.second)
+            // Also seen from another app, where someone may be looking at the clocks
+            Toast.makeText(context, notKept, Toast.LENGTH_LONG).show()
+        }
     }
 
     val controlsModifier = Modifier.alpha(if (expertActive) 1f else 0.5f)
@@ -337,7 +362,11 @@ fun ExpertScreen(onBack: () -> Unit) {
             inGroup.groupBy { it.knob.cpus }.forEach { (cpus, cardStates) ->
                 item {
                     SettingsCard(
-                        title = groupTitle(group, cpus),
+                        title = listOfNotNull(
+                            groupTitle(group, cpus),
+                            cardStates.firstNotNullOfOrNull { clocks[it.knob.key] }
+                                ?.takeIf { it > 0 }?.let { SystemMonitor.formatHz(it, "") }
+                        ).joinToString(" · "),
                         icon = groupIcon(group),
                         modifier = controlsModifier
                     ) {
@@ -347,6 +376,14 @@ fun ExpertScreen(onBack: () -> Unit) {
                                 summary = summary(state),
                                 enabled = expertActive && state.writable,
                                 onClick = { if (expertActive && state.writable) picking = state }
+                            )
+                        }
+                        if (group == Group.CPU && kpAvailable && kpMode in CAPPING_KPROFILES &&
+                            cardStates.any { it.knob.kind == Kind.MAX_FREQ && it.chosen != null } &&
+                            cardStates.any { it.knob.kind == Kind.GOVERNOR && it.current == "walt" }
+                        ) {
+                            FooterText(
+                                stringResource(R.string.expert_kprofiles_caps, stringResource(kprofilesLabel(kpMode)))
                             )
                         }
                     }
@@ -626,19 +663,23 @@ private fun infoText(kind: Kind, name: String): Int? =
 private fun summary(state: KnobState): String {
     if (!state.writable) return stringResource(R.string.expert_locked)
     val now = state.current?.let { choiceTitle(state.knob.kind, valueLabel(state.knob, it)) } ?: "-"
-    return state.chosen?.let {
-        stringResource(R.string.expert_set, choiceTitle(state.knob.kind, valueLabel(state.knob, it)), now)
-    }
-        ?: stringResource(R.string.expert_kernel, now)
+    val chosen = state.chosen ?: return stringResource(R.string.expert_kernel, now)
+    // The kernel uses the tightest limit: a lower one than this choice is someone else's
+    val held = state.knob.kind == Kind.MAX_FREQ &&
+        (state.current?.toLongOrNull() ?: Long.MAX_VALUE) < (chosen.toLongOrNull() ?: 0)
+    return stringResource(
+        if (held) R.string.expert_set_held else R.string.expert_set,
+        choiceTitle(state.knob.kind, valueLabel(state.knob, chosen)),
+        now
+    )
 }
 
-/** CPU frequencies are in kHz, the GPU's (devfreq) in Hz, read-ahead in KB. */
+/** Frequencies are in the knob's own unit ([Knob.unitHz]), read-ahead in KB. */
 private fun valueLabel(knob: Knob, value: String): String =
     when {
         knob.kind == Kind.READ_AHEAD -> "$value KB"
         knob.kind != Kind.MIN_FREQ && knob.kind != Kind.MAX_FREQ -> value
-        knob.group == Group.GPU -> SystemMonitor.formatHz(value.toLongOrNull(), value)
-        else -> SystemMonitor.formatKhz(value.toIntOrNull(), value)
+        else -> SystemMonitor.formatHz(value.toLongOrNull()?.times(knob.unitHz), value)
     }
 
 @Composable

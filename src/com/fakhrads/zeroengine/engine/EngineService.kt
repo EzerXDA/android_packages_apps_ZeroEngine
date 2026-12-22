@@ -295,6 +295,7 @@ class EngineService : Service() {
         handler.post { tuning.repairLeaked() }
         // Apply at boot's trial, when the ZeroEngine that started it died before it was over
         KernelTweaks.resumeTrial(this)
+        Thread { KernelTweaks.resumeHolds(applicationContext) }.start()
         heatGuard = HeatGuard(applicationContext, windowContext, prefs, handler, main)
         skinLoop = GameSkinLoop(this, handler)
         // Limits a ZeroEngine that died in a game left applied, before anything new is applied

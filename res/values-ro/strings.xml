@@ -277,6 +277,9 @@
     <string name="expert_tcp">Controlul congestiei TCP</string>
     <string name="expert_kernel">Implicit kernel · acum %1$s</string>
     <string name="expert_set">Setat la %1$s · acum %2$s</string>
+    <string name="expert_set_held">Setată la %1$s · sistemul o limitează la %2$s</string>
+    <string name="expert_kprofiles_caps">Profilul CPU (%1$s) poate menține procesorul mai lent decât acest maxim.</string>
+    <string name="expert_keep_undone">Nimeni nu a confirmat noua limită, așa că cea anterioară a revenit</string>
     <string name="expert_locked">Această versiune nu poate schimba asta</string>
     <string name="expert_failed">Kernelul a refuzat această valoare</string>
     <string name="expert_reset">Resetează la valorile kernelului</string>
