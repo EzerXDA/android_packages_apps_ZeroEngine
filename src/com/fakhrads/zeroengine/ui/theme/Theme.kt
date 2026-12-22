@@ -10,7 +10,9 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -205,7 +207,12 @@ fun ZeroTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable (
             motionScheme = MotionScheme.expressive(),
             shapes = ExpressiveShapes,
             typography = ZeroTypography,
-            content = content
-        )
+        ) {
+            // Without this, text and icons outside a Surface are black, also in the dark theme.
+            CompositionLocalProvider(
+                LocalContentColor provides MaterialTheme.colorScheme.onBackground,
+                content = content,
+            )
+        }
     }
 }
