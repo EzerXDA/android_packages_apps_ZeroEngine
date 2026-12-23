@@ -2,7 +2,7 @@
   "version": 1,
   "device": "xpeng",
   "thermal": {
-    "scenario_prop": "vendor.xpeng.thermal_active",
+    "scenario_prop": "sys.xpeng.thermal_active",
     "prop_scenarios": {
       "normal": "balanced",
       "normal_plus": "gaming",
