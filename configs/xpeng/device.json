@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "device": "xpeng",
+  "thermal": {
+    "scenario_prop": "vendor.xpeng.thermal_active",
+    "prop_scenarios": {
+      "normal": "balanced",
+      "normal_plus": "gaming",
+      "no_limits": "performance",
+      "video": "cool",
+      "videochat": "balanced",
+      "camera": "balanced",
+      "strict_game": "balanced",
+      "game": "gaming",
+      "heavy_game": "performance"
+    },
+    "skin_zone": "skin-msm-therm-usr",
+    "virtual_skin": {
+      "compensation_mc": 0,
+      "weights": {
+        "camera-therm-usr": 420,
+        "rear-cam-therm-usr": 370,
+        "conn-therm-usr": 210
+      }
+    }
+  },
+  "storage": {
+    "block": "sda"
+  },
+  "disabled_features": [
+    "wet_touch"
+  ]
+}
