@@ -8,6 +8,7 @@ package com.fakhrads.zeroengine.thermal
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.SystemProperties
 import android.provider.MediaStore
 import android.util.Log
 import com.fakhrads.zeroengine.device.DeviceConfig
@@ -68,6 +69,7 @@ object ThermalScenario {
 
     @Volatile private var cameraPackages: Set<String>? = null
     private var written: Int? = null
+    private var writtenProp: String? = null
 
     private val NAMES =
         mapOf(
@@ -88,12 +90,15 @@ object ThermalScenario {
     /** The device has thermal scenarios and ZeroEngine may write them. */
     fun isAvailable(): Boolean {
         if (DeviceConfig.isFeatureDisabled(FeatureName.THERMAL)) return false
-        val node = config?.node ?: return false
+        val cfg = config ?: return false
+        if (cfg.prop != null && cfg.propValues.isNotEmpty()) return true
+        val node = cfg.node ?: return false
         return runCatching { File(node).canWrite() }.getOrDefault(false)
     }
 
     /** The device has [scenario] (one of the constants above). */
-    fun supports(scenario: Int): Boolean = deviceValue(scenario) != null
+    fun supports(scenario: Int): Boolean =
+        if (config?.prop != null) devicePropValue(scenario) != null else deviceValue(scenario) != null
 
     /**
      * The device's number for [scenario]. A scenario the device does not list falls back to its
@@ -102,6 +107,10 @@ object ThermalScenario {
     private fun deviceValue(scenario: Int): Int? = NAMES[scenario]?.let { config?.values?.get(it) }
 
     private fun resolve(scenario: Int): Int? = deviceValue(scenario) ?: deviceValue(NORMAL)
+
+    private fun devicePropValue(scenario: Int): String? = NAMES[scenario]?.let { config?.propValues?.get(it) }
+
+    private fun resolveProp(scenario: Int): String? = devicePropValue(scenario) ?: devicePropValue(NORMAL)
 
     /** Maps a named [mode] string to the corresponding sconfig integer value. */
     fun modeToScenario(mode: String, interactive: Boolean = true): Int =
@@ -155,7 +164,25 @@ object ThermalScenario {
      * was already set. The cache only decides when the node cannot be read.
      */
     fun apply(scenario: Int) {
-        val node = config?.node ?: return
+        val cfg = config ?: return
+        val prop = cfg.prop
+        if (prop != null) {
+            val value = resolveProp(scenario) ?: return
+            val current = runCatching { SystemProperties.get(prop, "").trim() }.getOrNull()
+            if (current == value || (current.isNullOrEmpty() && value == writtenProp)) {
+                writtenProp = value
+                return
+            }
+            try {
+                SystemProperties.set(prop, value)
+                writtenProp = value
+                Log.i(TAG, "$prop=$value" + if (value != devicePropValue(scenario)) " (for $scenario)" else "")
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to set $prop=$value", e)
+            }
+            return
+        }
+        val node = cfg.node ?: return
         val value = resolve(scenario) ?: return
         val current = runCatching { File(node).readText().trim().toInt() }.getOrNull()
         if (current == value || (current == null && value == written)) {

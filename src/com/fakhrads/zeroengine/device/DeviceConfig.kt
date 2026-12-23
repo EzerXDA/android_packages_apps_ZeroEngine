@@ -34,8 +34,17 @@ object DeviceConfig {
             "/system_ext/etc/zeroengine/device.json",
         )
 
-    /** Xiaomi mi_thermald scenarios, written to [node]. [values] maps a [ScenarioName] to its number. */
-    class Thermal(val node: String, val values: Map<String, Int>)
+    /**
+     * Thermal scenario backend.
+     * - Sysfs node backend (Xiaomi mi_thermald): writes integer [values] to [node].
+     * - Property backend (Motorola thermal-engine): sets string [propValues] on [prop].
+     */
+    class Thermal(
+        val node: String? = null,
+        val values: Map<String, Int> = emptyMap(),
+        val prop: String? = null,
+        val propValues: Map<String, String> = emptyMap(),
+    )
 
     /** A skin temperature made of weighted thermal zones, see VirtualSkin. */
     class VirtualSkin(val weights: Map<String, Long>, val compensationMc: Long)
@@ -142,16 +151,32 @@ object DeviceConfig {
         if (o == null) return
         skinZone = o.string("skin_zone")
         boardTempNode = o.string("board_temp_node")
-        val node = o.string("scenario_node")
-        val scenarios = o.optJSONObject("scenarios")
-        if (node != null && scenarios != null) {
-            val values = scenarios.keys().asSequence().associateWith { scenarios.getInt(it) }
-            val unknown = values.keys - ScenarioName.ALL
-            if (unknown.isNotEmpty()) Log.w(TAG, "Unknown scenario names: $unknown")
-            if (ScenarioName.NORMAL !in values) {
-                Log.e(TAG, "thermal.scenarios has no \"normal\", thermal scenarios stay off")
+        val prop = o.string("scenario_prop")
+        val propScenarios = o.optJSONObject("prop_scenarios")
+        if (prop != null && propScenarios != null) {
+            val map = linkedMapOf<String, String>()
+            propScenarios.keys().forEach { key ->
+                propScenarios.string(key)?.let { map[key] = it }
+            }
+            val unknown = map.keys - ScenarioName.ALL
+            if (unknown.isNotEmpty()) Log.w(TAG, "Unknown prop_scenarios names: $unknown")
+            if (ScenarioName.NORMAL !in map) {
+                Log.e(TAG, "thermal.prop_scenarios has no \"normal\", thermal scenarios stay off")
             } else {
-                thermal = Thermal(node, values.filterKeys { it in ScenarioName.ALL })
+                thermal = Thermal(prop = prop, propValues = map.filterKeys { it in ScenarioName.ALL })
+            }
+        } else {
+            val node = o.string("scenario_node")
+            val scenarios = o.optJSONObject("scenarios")
+            if (node != null && scenarios != null) {
+                val values = scenarios.keys().asSequence().associateWith { scenarios.getInt(it) }
+                val unknown = values.keys - ScenarioName.ALL
+                if (unknown.isNotEmpty()) Log.w(TAG, "Unknown scenario names: $unknown")
+                if (ScenarioName.NORMAL !in values) {
+                    Log.e(TAG, "thermal.scenarios has no \"normal\", thermal scenarios stay off")
+                } else {
+                    thermal = Thermal(node = node, values = values.filterKeys { it in ScenarioName.ALL })
+                }
             }
         }
         o.optJSONObject("virtual_skin")?.let { v ->

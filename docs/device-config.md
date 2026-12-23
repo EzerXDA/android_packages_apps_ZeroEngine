@@ -67,8 +67,9 @@ The POCO F7 file is `device/xiaomi/onyx/configs/zeroengine/device.json`.
 
 ### thermal
 
-Xiaomi devices only: the scenarios are mi_thermald's, picked by writing a number to
-`scenario_node`.
+Supports two backends:
+1. **Xiaomi `mi_thermald`** (`scenario_node` + `scenarios`): writes an integer scenario ID to a sysfs node.
+2. **Motorola `thermal-engine`** (`scenario_prop` + `prop_scenarios`): sets a string profile (e.g. `cool`, `balanced`, `gaming`, `performance`) on a vendor property such as `vendor.xpeng.thermal_active` (example in `configs/xpeng/device.json`).
 
 - `scenarios`: the device's number for each scenario ZeroEngine uses. `normal` is required,
   without it the block is ignored. A scenario that is not listed falls back to `normal` and is
